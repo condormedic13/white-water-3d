@@ -30,10 +30,10 @@ function shock(v, side) { // how hard the crew is thrown; about 1 loses someone,
   if (v > 1.35 && Math.random() < .2 + (v - 1.35) * 1.3 && !G.flip && !G.swim && !G.cap) { const held = G.hold; G.flip = 2.6; G.flipSide = side || 1; G.swims++; hurt(15); if (playing()) { G.right = 0; G.up = false; for (const m of mates) { if (!m.out) { overboard(m); m.x = G.x + m.side * (2 + Math.random() * 3.5); m.s = G.s + 2 + Math.random() * 8; } m.lazy = true; } say(`Flipped! ${held ? 'Hit it straighter' : 'Hold on'} next time`, true); } }
   else if (v > (G.air ? .9 : .4) && G.tossT <= 0) { const inn = mates.filter(m => !m.out).sort((a, b) => a.stam - b.stam); toss(inn.find(m => m.side === side) || inn[0]); } }
 function drift(m, dt, vx, vs) { const [fx, fv] = R.flow(m.x, m.s); m.x += (fx + vx) * dt; m.s += (fv * .92 + vs) * dt; const w = R.width(m.s) / 2 - 1, c = R.cx(m.s); m.x = clamp(m.x, c - w, c + w); for (const r of R.near(m.s)) { const dx = m.x - r.x, ds = m.s - r.s, k = Math.hypot(dx, ds) || .1; if (k < r.r + .4) { m.x = r.x + dx / k * (r.r + .4); m.s = r.s + ds / k * (r.r + .4); } } }
-// stamina: paddling flat out empties a crewmate in about 40 seconds, resting fills them in about 15.
+// stamina, for the computer crew only (real players never tire): paddling flat out empties a crewmate in about 40 seconds, resting fills them in about 15.
 // Tired arms pull less; a worn-out crewmate stops paddling until they have some breath back
 const FIT = [1, .85, 1.12, .94], effort = m => m.out || m.spent ? 0 : .5 + .5 * Math.min(1, m.stam / .45);
-function tire(dt) { G.restT -= dt; mates.forEach((m, i) => { if (m.lost) return; const b = m.who ? m.who.in : 0, work = m.out ? 1 : m.spent ? 0 : m.who ? b & 15 && !(b & 16) : G.act, hold = m.who ? b & 16 : G.hold;
+function tire(dt) { G.restT -= dt; mates.forEach((m, i) => { if (m.who) { m.stam = 1; m.spent = false; return; } if (m.lost) return; const work = m.out ? 1 : m.spent ? 0 : G.act, hold = G.hold;
   m.stam = clamp(m.stam + dt * (work ? -1 / (40 * FIT[i]) : FIT[i] / (hold ? 30 : 15)), 0, 1);
   if (!m.stam && !m.spent) { m.spent = true; if (!m.out && G.restT <= 0 && sayT <= 0) { G.restT = 12; say(`${m.name} is worn out. Stop paddling to rest your crew`, true); } } else if (m.spent && m.stam > .35) m.spent = false; }); }
 const holding = () => keys.hold && !G.flip, playing = () => mode === 'run' || mode === 'paused'; // steps only run while paused if friends are playing
@@ -150,7 +150,7 @@ function draw(dt) {
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
   net.draw(dt); renderer.render(scene, cam); drawLens(dt);
 }
-function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; $('pts').textContent = G.score.toLocaleString(); $('clock').textContent = mmss(G.time); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
+function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; $('pts').textContent = G.score.toLocaleString(); $('clock').textContent = mmss(G.time); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.background = m.who ? 'none' : ''; m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
   for (const m of mates) if (m.out) { m.el.className = m.lost ? 'out gone' : 'out'; m.el.lastChild.textContent = m.lost ? `${m.name} drowned` : m.who ? `${m.name} out` : `${m.name} ${Math.max(0, Math.ceil(RESCUE - (m.t || 0)))}s`; } const m = $('dot'); if (m) { m.setAttribute('cy', G.s); m.setAttribute('cx', R.cx(G.s) * 3); } }
 let last = 0, acc = 0, slow = 0, ratio = Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.5 : 1.75);
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (mode === 'paused' && !net.racing) return;
