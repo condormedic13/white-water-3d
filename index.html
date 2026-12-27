@@ -73,6 +73,12 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 #sign{top:10px;max-width:46vw;padding:6px 16px}#sign b{font-size:22px}#say{font-size:16px;padding:6px 14px}.touching #say{bottom:16px;max-width:36vw}#map{top:106px;height:36vh}#pauseb{top:188px}#touch{padding:12px 18px}#touch button{min-width:70px}#menu .row{position:fixed;right:20px;bottom:14px;width:auto;padding:0;margin:0}}
 @media(max-width:380px){#touch div{gap:5px}#touch{padding:12px 7px 18px}#touch button{min-width:48px;padding:6px 7px;font-size:15px}}
 @media(min-width:700px) and (max-width:1180px){#menu .row{flex-direction:column;align-items:stretch;gap:9px}#rivers{max-width:min(640px,calc(100% - 175px))!important}}
+#coach{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(430px,calc(100% - 440px));min-width:300px;background:#0c3a3aee;border-radius:14px;padding:12px 18px 14px;text-shadow:none;text-align:center}
+#coach small{display:block;font-size:14px;opacity:.85}#coacht{display:block;font-size:28px;font-weight:800;line-height:1.1}#coach p{margin:5px 0 10px;font-weight:400;font-size:17px;line-height:1.35}#coach .bar{height:8px;border-radius:5px;background:#ffffff38;overflow:hidden}#coachp{display:block;height:100%;background:var(--sun);transform:scaleX(0);transform-origin:0 50%}
+#coach.ok #coachp{background:#8fe0c4;transform:scaleX(1)!important}#coachskip{pointer-events:auto;margin-top:10px;font-size:14px;padding:4px 14px;background:#ffffff24}
+.lesson #sign,.lesson #score,.lesson #say{display:none}
+@media(max-width:699px){#coach{top:12px;width:calc(100% - 28px);padding:9px 14px 11px}.lesson #map{display:none}.lesson #stats{top:216px}.lesson #pauseb{top:216px;left:auto;right:14px}}
+@media(max-height:480px){#coach{top:10px;width:42vw;min-width:0;padding:8px 14px}#coacht{font-size:21px}#coach p{font-size:15px;margin:3px 0 7px}#coachskip{margin-top:7px}}
 </style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
 <canvas id="lens" aria-hidden="true"></canvas><div id="dunk"></div>
@@ -83,6 +89,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <svg id="map" aria-hidden="true"></svg>
   <div id="sign"><b></b><span></span></div>
   <div id="say" role="status"></div>
+  <div id="coach" hidden><small id="coachn"></small><b id="coacht"></b><p id="coachd" aria-live="polite"></p><div class="bar"><i id="coachp"></i></div><button class="alt" id="coachskip">Skip lesson</button></div>
   <div id="touch">
     <div><button data-k="left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z" fill="currentColor"/></svg></button><button data-k="right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M8 3l10 9-10 9z" fill="currentColor"/></svg></button></div>
     <div><button data-k="back">Back</button><button data-k="hold">Hold on</button><button data-k="fwd">Paddle</button></div>
@@ -92,7 +99,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <h1>Wild Rivers</h1>
   <p>Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
-  <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" data-mute>Sound on</button></div>
+  <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">
     <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Paddle forward, back-paddle. Your crew tires, so ease off to let them rest</dd>
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
@@ -124,14 +131,17 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <p id="fmsg" role="status"></p>
   <div class="row"><button class="alt" id="fback">Back</button></div>
 </section>
+<section class="screen" id="ready" hidden><h2>Ready to raft</h2><p>Rocks let air out of your raft, and orange dry bags put some back. Keep your crew aboard and rested, and hold on at the drops.</p><div class="row"><button class="go" id="readygo">Push off</button><button class="alt" id="readymenu">Choose a river</button></div></section>
 <section class="screen" id="paused" hidden><h2>Eddied out</h2><p id="pausedp">The river will wait.</p><div class="row"><button class="go" id="resume">Keep going</button><button class="alt" id="restart">Start over</button><button class="alt" data-menu>Change river</button><button class="alt" data-mute>Sound on</button></div></section>
 <section class="screen" id="end" hidden><h2 id="endt"></h2><p id="endp"></p><table id="tally"></table><ol id="board"></ol><div class="row"><button class="go" id="again">Run it again</button><button class="alt" data-menu>Change river</button></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="river.js"></script>
+<script src="water.js"></script>
 <script src="courses.js"></script>
 <script src="courses-more.js"></script>
 <script src="scene.js"></script>
 <script src="game.js"></script>
+<script src="coach.js"></script>
 <script src="net.js"></script>
 </body></html>

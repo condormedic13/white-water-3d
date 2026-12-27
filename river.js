@@ -23,6 +23,10 @@ function makeRiver(def) {
   const elev = s => { let e = pick(E, s); for (const d of drops) if (s > d.s) e -= d.h * smooth(d.s, d.s + d.len, s); return e; };
   const cx = s => { const k = smooth(-40, 160, s); const [a, p, b, q] = def.bends; return k * (a * 1.9 * Math.sin(s / p / 1.45) + b * .8 * Math.sin(s / q / 1.4 + 1)); }; // long sweeping bends
   const cdx = s => (cx(s + 1) - cx(s - 1)) / 2;
+  // bend (1 / radius) and standing-wave phase, once per metre. A river wave stands still where its own speed equals the current's, so its length is 2 pi v^2 / g
+  const KA = new Float32Array(N), PH = new Float32Array(N); const wk = s => clamp(9.81 / speed(s) ** 2, .44, .82);
+  for (let i = 0; i < N; i++) { const s = S0 + i; KA[i] = (cdx(s + 9) - cdx(s - 9)) / 18; if (i) PH[i] = PH[i - 1] + wk(s - .5); }
+  const bend = s => pick(KA, s), phase = s => pick(PH, s);
   const inner = (side, s) => clamp(side * (cdx(s + 9) - cdx(s - 9)) * 5, 0, 1); // 1 on the inside of a bend, where gravel bars build up
   // the clean line down the river; gates sit on it and rocks keep off it
   const line = s => { const room = clamp(width(s) / 2 - 4.2, 0, 4.8 * Math.sqrt(def.sway)), k = def.sway; return cx(s) + room * .8 * smooth(60, 200, s) * (.7 * Math.sin(s / 23 / k) + .3 * Math.sin(s / 13 / k + 2)); };
@@ -55,28 +59,31 @@ function makeRiver(def) {
   const across = (x, s) => (x - cx(s)) / (width(s) / 2);
   const amp = (x, s) => { const u = Math.min(1, Math.abs(across(x, s))); return Math.max(.1, pick(P[3], s)) * (1 - .6 * u ** 4) * (.62 + .76 * noise(x * .1 + 9, s * .06)); };
   // the still shape: river bed, plus water piling up on rocks and dipping behind them
-  const base = (x, s) => { let h = elev(s);
+  const base = (x, s) => { let h = elev(s) - clamp(speed(s) ** 2 * bend(s) / 9.81 * (x - cx(s)), -.45, .45); // the current piles up on the outside of a bend
     for (const r of near(s)) { const dx = x - r.x, d = s - r.s;
       h += .38 * r.r * Math.exp(-(dx * dx + (d + r.r) ** 2) / (r.r * r.r * .8)) - .22 * r.r * Math.exp(-(dx * dx + (d - r.r * 1.3) ** 2) / (r.r * r.r)); }
     for (const d of drops) { const q = s - d.s - d.len - 2.5; h += Math.min(.7, d.h * .22) * Math.exp(-q * q / 5) - Math.min(.5, d.h * .16) * Math.exp(-((q + 2.6) ** 2) / 2); }
     ledge(x, s, (l, m, q) => { h += m * l.h * (Math.exp(-q * q / 2.2) - .7 * Math.exp(-((q + 2.4) ** 2) / 2.5)); });
     return h; };
-  // the moving part. The same formula is in the water's vertex shader (game.js).
-  const wave = (x, s, t) => .6 * Math.sin(s * .62 + .8 * Math.sin(x * .31 + t * .6) + t * .5) + .3 * Math.sin(x * .9 + s * .45 + t * 1.7) + .2 * Math.sin(x * 1.3 - s * 1.25 + t * 2.3);
+  // the moving part: standing waves with sharp crests and flat troughs that surge in place, crossed by chop. The same formula is in the water shader (scene.js).
+  const wave = (x, s, t) => { const p = phase(s), q = p + .9 * Math.sin(x * .31 + t * .33) + .55 * Math.sin(t * .6 - x * .17); return .5 * (Math.sin(q) - .28 * Math.cos(2 * q)) * (1 + .22 * Math.sin(t * .9 + p * .3)) + .27 * Math.sin(x * .9 + p * .73 + t * 1.7) + .18 * Math.sin(x * 1.3 - p * 2 + t * 2.3); };
+  const depth = (x, s) => { const u = Math.min(1, Math.abs(across(x, s))), pool = 1 - Math.min(1, pick(P[3], s) / .6); return .05 + (.5 + Math.min(2.4, width(s) * .045)) * (.5 + .65 * pool) * (1 - u ** 2.4) * (.7 + .6 * noise(x * .12, s * .07)); };
   const height = (x, s, t) => base(x, s) + amp(x, s) * wave(x, s, t);
   const flow = (x, s) => { // [across, downstream] m/s
-    const u = Math.min(1, Math.abs(across(x, s))); let v = speed(s) * (1 - .62 * u ** 3), side = cdx(s) * v;
+    const u = Math.min(1, Math.abs(across(x, s))); let v = speed(s) * (1 - .62 * u ** 3), side; v *= 1 - clamp(bend(s) * (x - cx(s)) * 1.2, -.18, .18); side = cdx(s) * v; const v0 = v;
     for (const d of drops) if (s > d.s - 2 && s < d.s + d.len + 3) v *= 1.35;
     for (const r of near(s)) { const dx = x - r.x, d = s - r.s, w = Math.max(0, 1 - Math.abs(dx) / (r.r + 2.2));
       if (d < r.r * .5 && d > -r.r - 5) side += (dx < 0 ? -1 : 1) * v * .6 * w * smooth(-r.r - 5, -r.r, d);
-      else if (d > 0 && d < r.r * 4) v *= 1 - .7 * w * (1 - d / (r.r * 4)); }
+      // water parts around a rock, speeds up past its sides and is slack behind it (ideal flow round a cylinder, plus a wake)
+      const k = Math.max(dx * dx + d * d, r.r * r.r), a = v0 * r.r * r.r * (1 - smooth(r.r + 2, 6.5, Math.sqrt(k))) / (k * k); side -= a * 2 * dx * d * .7; v += Math.max(-.5 * v, a * (dx * dx - d * d) * .7);
+      if (d > 0 && d < r.r * 5) v *= 1 - .75 * Math.exp(-((dx / (r.r * .95)) ** 2)) * (1 - d / (r.r * 5)); }
     return [side, v]; };
   const foam = (x, s) => { let f = Math.min(.36, pick(P[3], s) * .55);
     for (const d of drops) { const q = s - d.s; if (q > -.5) f += q < d.len ? .55 : 1.1 * Math.exp(-(q - d.len) / 6); }
     for (const r of near(s)) { const dx = Math.abs(x - r.x), d = s - r.s, ring = Math.hypot(dx, d) - r.r;
       if (ring < 1) f += .7 * (1 - Math.max(0, ring)); if (d > 0) f += .75 * Math.max(0, 1 - Math.abs(dx - r.r * .7) / 1.1) * Math.max(0, 1 - d / (r.r * 6)); }
     ledge(x, s, (l, m, q) => { if (q > -.8) f += m * 1.05 * Math.exp(-Math.max(0, q) / 3.2); });
-    return Math.min(1.5, f + .3 * smooth(.88, 1, Math.abs(across(x, s)))); };
+    return Math.min(1.5, f + .1 * smooth(.9, 1, Math.abs(across(x, s)))); };
   // canyon wall height above the water, d metres back from the bank
   const land = (side, d, s) => { const bar = inner(side, s), b = bench(s) * (.55 + noise(s * .03, side * 9)) * (1 + 1.3 * bar), H = wall(s) * (.7 + .6 * noise(s * .012 + 40, side * 5));
     if (d < 0) return d * .7;
@@ -94,5 +101,5 @@ function makeRiver(def) {
   for (const b of bags) for (const r of rocks) if (Math.hypot(r.x - b.x, r.s - b.s) < r.r + 1.5) b.s = r.s - r.r - 4;
   const rapids = []; prev = 0; for (const r of reaches) { if (r[8]) rapids.push({ from: prev, to: r[0], name: r[8], cls: r[9] }); prev = r[0]; }
   let wMin = 99, wMax = 0; for (let s = 0; s < FINISH; s += 5) { wMin = Math.min(wMin, width(s)); wMax = Math.max(wMax, width(s)); }
-  return { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, gates, bags, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, height, flow, foam, land };
+  return { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, gates, bags, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, phase, wk, depth, height, flow, foam, land };
 }

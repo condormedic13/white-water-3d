@@ -102,6 +102,7 @@ const net = { on: false, crew: false, guest: false, racing: false, seat: null, t
       o.y += ((a + b + c + e) / 4 - o.y) * k2; o.pitch += (Math.atan2(a - b, 3.4) - o.pitch) * k2; o.roll += (Math.atan2(c - e, 1.7) - o.roll) * k2; o.cap += ((d ? d.c : 0) - o.cap) * k2; const over = o.cap * Math.PI * (d ? d.q : 1);
       o.g.position.set(o.x, o.y + .4 * o.cap, -o.s); o.g.rotation.set(o.pitch, o.yaw, o.roll + over); o.tag.position.set(o.x, o.y + 2.5, -o.s); const h = o.crew[4]; if (d?.sw) { o.g.updateMatrixWorld(); o.g.worldToLocal(h.position.set(d.sw[0], R.height(d.sw[0], d.sw[1], time) - .42, -d.sw[1])); } else h.position.copy(helm.home); const bb = d ? d.b : 0; if (bb & 15) o.stroke += dt / .82;
       if (Math.abs(o.s - G.s) < 90) o.crew.forEach((g, i) => { g.visible = i > 3 || !(d && d.o >> i & 1); const t = bb & 1 ? 1 : bb & 2 ? -1 : 0, st = bb & 16 ? 2 : bb & 4 ? 1 : bb & 8 ? -1 : t ? (g.side && g.side !== t ? -1 : 1) : 0, sd = g.side || t || 1; g.arm.pose(...paddle(g, sd, o.stroke % 1, st, false), 1 - Math.exp(-dt * 13), SH); g.body.rotation.x += ((st === 2 ? -.75 : st ? -.18 - .16 * Math.cos(o.stroke % 1 * 6.28) : -.06) - g.body.rotation.x) * k2; g.arm.rotation.x = g.body.rotation.x * .5; }); } };
+  net.bodies = list => { for (const o of others.values()) if (o.d) list.push({ x: o.x, s: o.s, yaw: o.yaw, vx: o.d.vx, vs: o.d.vs, vy: 0, l: 2, w: 1.05 }); };
   // rafts shoulder each other aside
   net.bump = () => { if (net.crew || !net.racing) return; const hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw); for (const o of others.values()) { if (!o.d || o.done || now() - o.at > 1500 || Math.abs(o.s - G.s) > 6) continue; const ox = -Math.sin(o.yaw), os = Math.cos(o.yaw);
       for (const a of [1, -1]) for (const b of [1, -1]) { const dx = G.x + hx * a - o.x - ox * b, ds = G.s + hs * a - o.s - os * b, l = Math.hypot(dx, ds) || .01, ov = 2.05 - l; if (ov > 0) { const nx = dx / l, ns = ds / l; G.x += nx * ov * .12; G.s += ns * ov * .12; const v = (G.vx - o.d.vx) * nx + (G.vs - o.d.vs) * ns; if (v < 0) { G.vx -= nx * v * .6; G.vs -= ns * v * .6; if (v < -.9 && G.bump <= 0) { G.bump = .6; tone(80, .2, .3, 'sine'); splash((G.x + o.x) / 2, G.y + .3, (G.s + o.s) / 2, 24, 3, .12); } } } } } };
@@ -137,7 +138,7 @@ const net = { on: false, crew: false, guest: false, racing: false, seat: null, t
 })();
 
 /* ---------- start the game ---------- */
-let first = 'redwall'; try { first = localStorage.getItem('rivers.last') || first; } catch { }
-R = rivers.find(r => r.def.id === first) || rivers[1]; size(); cards(); build(R); reset(); chart(); cards(); $('start').disabled = false; $('start').textContent = 'Push off';
+let first = 'willow'; try { first = localStorage.getItem('rivers.last') || first; } catch { }
+R = rivers.find(r => r.def.id === first) || rivers[0]; size(); cards(); build(R); reset(); chart(); cards(); $('start').disabled = false; $('start').textContent = 'Push off';
 requestAnimationFrame(t => { last = t; frame(t); });
 self.game = { G, keys, mates, rivers, step, draw, hud, choose, begin, get R() { return R; }, get mode() { return mode; } };

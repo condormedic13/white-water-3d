@@ -25,9 +25,10 @@ function board(m) { m.out = m.lazy = m.lost = m.hurry = false; m.t = 0; m.g.visi
 function overboard(m) { m.out = true; m.t = 0; m.x = G.x + Math.cos(G.yaw) * m.side * 3; m.s = G.s + 2.5; scene.add(m.g); m.el.className = 'out'; m.el.lastChild.textContent = m.name + ' out'; }
 function toss(m) { if (!m || m.out) return; overboard(m); G.tossT = 4; say(`${m.name} is in the water. Steer to them!`, true); splash(m.x, G.y + .3, m.s, 40, 4, .14); tone(520, .3, .12, 'square'); tone(390, .4, .12, 'square', .16); }
 function hurt(n) { if (G.swim || G.cap) return; const had = G.air; G.air = Math.max(0, G.air - n * (R.def.harsh || 1)); if (had && !G.air) { say('Raft is flat! It is slow now, and hits throw your crew out', true); sayT = 4; } } // a flat raft never ends the run
+function capsize(side) { const held = G.hold; G.flip = 2.6; G.flipSide = side || 1; G.swims++; hurt(15); if (playing()) { G.right = 0; G.up = false; for (const m of mates) { if (!m.out) { overboard(m); m.x = G.x + m.side * (2 + Math.random() * 3.5); m.s = G.s + 2 + Math.random() * 8; } m.lazy = true; } if (!coach.on) say(`Flipped! ${held ? 'Hit it straighter' : 'Hold on'} next time`, true); } }
 function shock(v, side) { // how hard the crew is thrown; about 1 loses someone, from 1.35 the raft may flip
   G.shake = Math.min(1.4, G.shake + v); wetLens(v); burst(Math.min(1, .25 + v * .5), 900, .5 + v * .4);
-  if (v > 1.35 && Math.random() < .2 + (v - 1.35) * 1.3 && !G.flip && !G.swim && !G.cap) { const held = G.hold; G.flip = 2.6; G.flipSide = side || 1; G.swims++; hurt(15); if (playing()) { G.right = 0; G.up = false; for (const m of mates) { if (!m.out) { overboard(m); m.x = G.x + m.side * (2 + Math.random() * 3.5); m.s = G.s + 2 + Math.random() * 8; } m.lazy = true; } say(`Flipped! ${held ? 'Hit it straighter' : 'Hold on'} next time`, true); } }
+  if (v > 1.35 && Math.random() < .2 + (v - 1.35) * 1.3 && !G.flip && !G.swim && !G.cap) capsize(side);
   else if (v > (G.air ? .9 : .4) && G.tossT <= 0) { const inn = mates.filter(m => !m.out).sort((a, b) => a.stam - b.stam); toss(inn.find(m => m.side === side) || inn[0]); } }
 function drift(m, dt, vx, vs) { const [fx, fv] = R.flow(m.x, m.s); m.x += (fx + vx) * dt; m.s += (fv * .92 + vs) * dt; const w = R.width(m.s) / 2 - 1, c = R.cx(m.s); m.x = clamp(m.x, c - w, c + w); for (const r of R.near(m.s)) { const dx = m.x - r.x, ds = m.s - r.s, k = Math.hypot(dx, ds) || .1; if (k < r.r + .4) { m.x = r.x + dx / k * (r.r + .4); m.s = r.s + ds / k * (r.r + .4); } } }
 // stamina, for the computer crew only (real players never tire): paddling flat out empties a crewmate in about 40 seconds, resting fills them in about 15.
@@ -60,10 +61,10 @@ function step(dt) {
     const u = px - R.cx(ps), lim = R.width(ps) / 2 - .8; if (Math.abs(u) > lim) { const q = -Math.sign(u), k = R.cdx(ps), m = Math.hypot(1, k); hit(o, q / m, -q * k / m, Math.abs(u) - lim, true); } }
   G.s = Math.max(4, G.s);
   // ride the surface
-  const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.7, 0), b = H(-1.7, 0), c = H(0, .85), d = H(0, -.85), mean = (a + b + c + d) / 4;
+  const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.7, 0), b = H(-1.7, 0), c = H(0, .85), d = H(0, -.85), live = clamp((Water.at(G.x + hx * 2.9, G.s + hs * 2.9) + Water.at(G.x - hx * 2.9, G.s - hs * 2.9)) * .3, -.12, .12), mean = (a + b + c + d) / 4;
   // some steep waves are too quick to climb: the bow goes in and the crest breaks over the raft
   const bow = H(2.7, 0) - mean; G.hitT -= dt; if (bow > .42 && G.bow <= .42 && G.hitT <= 0 && G.vs > 3 && Math.random() < .5) { G.punch = 1; G.hitT = 3.5; } G.bow = bow;
-  const pw0 = G.punch; G.punch = Math.max(0, G.punch - dt / .8); const dip = Math.sin(Math.PI * G.punch), ty = mean - .26 * dip;
+  const pw0 = G.punch; G.punch = Math.max(0, G.punch - dt / .8); const dip = Math.sin(Math.PI * G.punch), ty = mean + live - .26 * dip;
   if (pw0 > .62 && G.punch <= .62) { G.vs *= .8; G.vx *= .85; G.shake = Math.min(1.4, G.shake + .55); wetLens(1.1); burst(.75, 1100, .9); tone(55, .3, .35, 'sine');
     splash(G.x + hx * 2, G.y + 1, G.s + hs * 2, 150, 6, .24, 2.4); splash(G.x + hx * .9, G.y + 1.1, G.s + hs * .9, 60, 4, .16, 1.8); }
   G.vy += -9.8 * dt; if (G.y < ty + .05) G.vy += ((ty - G.y) * 95 + 9.8 - (G.vy - (ty - (G.ty ?? ty)) / dt) * 9) * dt; G.ty = ty; G.y += G.vy * dt; G.y = clamp(G.y, ty - .35, ty + 2);
@@ -106,7 +107,7 @@ function step(dt) {
   if (G.s > R.FINISH && playing()) finish(true);
 }
 const mmss = t => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`;
-function finish(ok) { if (!playing()) return; mode = 'end'; unlock(); $('paused').hidden = true; $('hud').hidden = true; $('end').hidden = false; const crew = mates.filter(m => !m.out).length;
+function finish(ok) { if (!playing()) return; if (coach.on) return coach.done(); mode = 'end'; unlock(); $('paused').hidden = true; $('hud').hidden = true; $('end').hidden = false; const crew = mates.filter(m => !m.out).length;
   $('endt').textContent = ok ? 'You made it' : 'Raft’s flat'; $('endp').textContent = ok ? `${R.def.name}, ${mmss(G.time)}.` + (G.swims ? '' : ' No flips.') + (mates.some(m => m.lost) ? ` Drowned: ${mates.filter(m => m.lost).map(m => m.name).join(', ')}.` : '') : `You got ${Math.round(G.s)} of ${R.FINISH} metres down ${R.def.name}. Repair kits put air back in.`;
   const rows = [[`River points (${G.cleared} of ${R.rapids.length} rapids)`, G.score]]; if (ok) rows.push(['Crew aboard', crew * 150], ['Raft air left', Math.round(G.air) * 5], ['Time bonus', Math.max(0, Math.round((R.def.par - G.time) * 8))]);
   const total = rows.reduce((a, r) => a + r[1], 0), rec = total > (best[R.def.id] || 0); if (rec) { best[R.def.id] = total; try { localStorage.setItem('rivers.best2', JSON.stringify(best)); } catch { } }
@@ -131,14 +132,18 @@ function swimView(w, act, dt) { const y = R.height(w.x, w.s, time), want = Math.
   const b = Math.sin(swimPh * 6.28); cam.position.set(w.x, y + .42 + b * .04, -w.s); cam.rotation.order = 'YXZ'; cam.rotation.set(look.y + .03 + b * .02, swimYaw + look.x, (calm ? .3 : 1) * b * (act ? .07 : .03)); cam.updateMatrixWorld(); crawl.position.copy(cam.position); crawl.quaternion.copy(cam.quaternion);
   for (const { q, m } of CRAWL) { const a = (swimPh + (q > 0 ? .5 : 0)) * 6.28, s = V(q * .27, -.36, .05), h = act ? V(q * (.2 - .05 * Math.cos(a)), -.25 + .2 * Math.max(0, Math.sin(a)) + .2 * Math.min(0, Math.sin(a)), -.5 - .26 * Math.cos(a)) : V(q * (.3 + .1 * Math.sin(a)), -.33 + .03 * Math.cos(a), -.5), e = s.clone().lerp(h, .5); e.x += q * .09; e.y += act ? .05 : -.03; limb(m[0], s, e, .058); limb(m[1], e, h, .047); m[2].position.copy(e); m[3].position.copy(h); } }
 function draw(dt) {
-  U.t.value = time; weather(dt); const st = (net.crew ? G.hold : holding()) ? 2 : G.act ? G.dir : 0, e = 1 - Math.exp(-dt * 13);
+  U.t.value = time; weather(dt);
+  if (dt > 0) { const bodies = [{ x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2, w: 1.05 }]; for (const m of [...mates.filter(m => m.out && !m.lost), G.swim]) if (m) { bodies.push({ x: m.x, s: m.s, yaw: 0, vx: (m.x - (m.px ?? m.x)) / dt, vs: (m.s - (m.ps ?? m.s)) / dt, vy: Math.sin(time * 7) * .6, l: .45, w: .45 }); m.px = m.x; m.ps = m.s; }
+    net.bodies?.(bodies); Water.update(R, dt, time, G.x, G.s, bodies);
+    for (let k = 0; k < 5; k++) { const b = Water.breaking(); if (b && Math.random() < .5 + b[2]) splash(b[0], R.height(b[0], b[1], time) + .1, b[1], 2 + b[2] * 3 | 0, 1.2 + b[2] * 1.8, .04 + b[2] * .03, .9); } } // spray off breaking water
+  const st = (net.crew ? G.hold : holding()) ? 2 : G.act ? G.dir : 0, e = 1 - Math.exp(-dt * 13);
   const over = smooth(0, 1, G.cap) * (G.up ? 1 : 1 - .3 * G.right) * Math.PI * (G.flipSide || 1);
   raft.position.set(G.x, G.y + .4 * Math.abs(over) / Math.PI, -G.s); raft.rotation.set(G.pitch, G.yaw, G.roll + over);
   const own = net.stateOf(null, 0) ?? st; me.pose(...paddle(me, G.side || 1, G.stroke % 1, own, true), e, MYSH); if (helm.visible) helm.arm.pose(...paddle(helm, G.side || 1, G.stroke % 1, own, false), e, SH);
-  for (const m of mates) { const g = m.g; if (m.out) { g.position.set(m.x, R.height(m.x, m.s, time) - .42, -m.s); g.rotation.set(-.25, m.side + Math.sin(time) * .4, Math.sin(time * 2.3) * .15); const w = Math.sin(time * 7 + m.side) * .18; g.arm.pose(V(-.3, .95 + w, -.15), V(.5, .95 - w, -.2), e, SH); if (m.tagged !== m.name) { if (m.tag) scene.remove(m.tag); m.tag = nameTag(m.name, '#ff8a6d'); m.tagged = m.name; scene.add(m.tag); } m.tag.position.set(m.x, g.position.y + 1.75, -m.s); }
+  for (const m of mates) { const g = m.g; if (m.out) { g.position.set(m.x, R.height(m.x, m.s, time) + Water.at(m.x, m.s) - .42, -m.s); g.rotation.set(-.25, m.side + Math.sin(time) * .4, Math.sin(time * 2.3) * .15); const w = Math.sin(time * 7 + m.side) * .18; g.arm.pose(V(-.3, .95 + w, -.15), V(.5, .95 - w, -.2), e, SH); if (m.tagged !== m.name) { if (m.tag) scene.remove(m.tag); m.tag = nameTag(m.name, '#ff8a6d'); m.tagged = m.name; scene.add(m.tag); } m.tag.position.set(m.x, g.position.y + 1.75, -m.s); }
     else { let s = net.stateOf(m, m.side) ?? (st === 1 && G.turn && !G.fwd ? (G.side === m.side ? 1 : -1) : st); if (m.spent && s !== 2) s = 0; g.arm.pose(...paddle(g, m.side, (G.stroke + 1 - m.ph) % 1, s, false), e, SH); const lean = s === 2 ? -.75 : s ? -.18 - .16 * Math.cos((G.stroke % 1) * 6.28) : m.spent ? -.42 + .05 * Math.sin(time * 5) : -.06; g.body.rotation.x += (lean - g.body.rotation.x) * e; g.arm.rotation.x = g.body.rotation.x * .5; g.position.y += (g.home.y - (s === 2 ? .16 : 0) - g.position.y) * e; } }
   for (const m of mates) if (m.tag) m.tag.visible = m.out && !m.lost && mode !== 'menu' && m !== net.seat;
-  for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
+  for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time) + Water.at(b.x, b.s); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
   for (let i = 0; i < NP; i++) if (sp.a[i * 2] > 0) { sp.a[i * 2] -= dt * .95; sp.v[i * 3 + 1] -= 7 * dt; for (let k = 0; k < 3; k++) sp.p[i * 3 + k] += sp.v[i * 3 + k] * dt; } spG.attributes.position.needsUpdate = spG.attributes.a.needsUpdate = true;
   const lk = Math.min(1, dt * (locked() ? 24 : 7)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake, j = k => (noise(time * 22, k) - .5) * q;
   const wet0 = net.seat ? net.seat.out && !net.seat.lost && net.seat : G.swim, inWater = mode !== 'menu' && wet0 && G.flip < 1.5 ? wet0 : null; crawl.visible = !!inWater; if (!inWater) swimYaw = null;
@@ -154,7 +159,7 @@ function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT 
   for (const m of mates) if (m.out) { m.el.className = m.lost ? 'out gone' : 'out'; m.el.lastChild.textContent = m.lost ? `${m.name} drowned` : m.who ? `${m.name} out` : `${m.name} ${Math.max(0, Math.ceil(RESCUE - (m.t || 0)))}s`; } const m = $('dot'); if (m) { m.setAttribute('cy', G.s); m.setAttribute('cx', R.cx(G.s) * 3); } }
 let last = 0, acc = 0, slow = 0, ratio = Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.5 : 1.75);
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (mode === 'paused' && !net.racing) return;
-  if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); acc += dt; while (acc > 1 / 90) { step(1 / 90); acc -= 1 / 90; } } net.tick(); hud(dt); }
+  if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); acc += dt; while (acc > 1 / 90) { step(1 / 90); acc -= 1 / 90; } } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
   if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, d.h * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
   if (raw > .03 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 50 && ratio > .7) { ratio = Math.max(.7, ratio * .8); slow = 0; size(); }
@@ -169,7 +174,7 @@ function cards() { $('rivers').innerHTML = rivers.map((r, i) => `<button role="r
 function chart() { const m = $('map'), W = 2 * Math.max(...outline(R).split(' ').map(p => Math.abs(parseFloat(p)))) + 20; m.setAttribute('viewBox', `${-W / 2} 0 ${W} ${R.FINISH}`); m.setAttribute('preserveAspectRatio', 'none'); const k = R.FINISH / 380 * 5; m.innerHTML = `<polygon points="${outline(R)}" fill="#fff" fill-opacity=".8"/>` + R.drops.map(d => `<rect x="-60" width="120" y="${d.s - k / 3}" height="${k * .6}" fill="#ff6a4d"/>`).join('') + `<ellipse id="dot" rx="${W * .115}" ry="${k * 1.3}" cx="0" cy="0" fill="#ffc81f" stroke="#1d1a05" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }
 function choose(r, then) { $('start').disabled = true; $('start').textContent = 'Loading river'; setTimeout(() => { build(r); reset(); chart(); cards(); $('start').disabled = false; $('start').textContent = 'Push off'; try { localStorage.setItem('rivers.last', r.def.id); } catch { } then?.(); }, 40); }
 $('rivers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || $('start').disabled) return; const r = rivers[+b.dataset.i]; for (const x of $('rivers').children) x.setAttribute('aria-checked', x === b); if (r !== R) choose(r); });
-const show = id => { for (const k of ['menu', 'paused', 'end', 'friends']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
+const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
 // mouse lock: held while a run is on; losing it (Esc) pauses. Without it, the pointer's place on screen steers the view.
 const locked = () => document.pointerLockElement === $('view'), unlock = () => { if (locked()) document.exitPointerLock(); };
 let pausedAt = 0;
@@ -179,8 +184,8 @@ function lock(retry) { if (mode !== 'run' || locked() || document.body.classList
 document.addEventListener('pointerlockchange', () => { if (locked()) { if (mode !== 'run') unlock(); else look.tx = look.ty = 0; } else pause(true); });
 function begin() { audio(); for (const k in keys) keys[k] = false; reset(); net.reset(); mode = 'run'; show(null); document.activeElement?.blur(); say('Stay off the rocks'); sayT = 4; look.tx = look.ty = 0; lock(true); }
 function pause(on) { if (on && mode === 'run') { mode = 'paused'; pausedAt = performance.now(); unlock(); show('paused'); if (!net.racing) au?.c.suspend(); $('resume').focus(); } else if (!on && mode === 'paused') { mode = 'run'; show(null); audio(); document.activeElement?.blur(); lock(true); } for (const k in keys) keys[k] = false; }
-$('start').onclick = $('restart').onclick = begin; $('again').onclick = () => net.racing ? net.lobby() : begin(); $('resume').onclick = () => pause(false); $('pauseb').onclick = () => pause(true);
-for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { if (net.racing) return net.lobby(); mode = 'menu'; reset(); cards(); show('menu'); $('hud').hidden = true; audio(); };
+$('start').onclick = () => coach.taught ? begin() : coach.start(); $('restart').onclick = () => coach.on ? coach.start() : begin(); $('again').onclick = () => net.racing ? net.lobby() : begin(); $('resume').onclick = () => pause(false); $('pauseb').onclick = () => pause(true);
+for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { if (net.racing) return net.lobby(); if (coach.on) return coach.leave(); mode = 'menu'; reset(); cards(); show('menu'); $('hud').hidden = true; audio(); };
 const mutes = document.querySelectorAll('[data-mute]'), paintMute = () => mutes.forEach(b => b.textContent = muted ? 'Sound off' : 'Sound on'); paintMute();
 mutes.forEach(b => b.onclick = () => { muted = !muted; paintMute(); if (au) au.out.gain.value = muted ? 0 : .8; try { localStorage.setItem('rivers.mute', muted ? '1' : '0'); } catch { } });
 const KEY = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hold', ShiftLeft: 'hold' };

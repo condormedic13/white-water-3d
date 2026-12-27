@@ -22,6 +22,8 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 | `courses.js`, `courses-more.js` | The rivers: length, width, rapids, drops and colors |
 | `river.js` | Turns a river's data into water, currents and rocks |
 | `scene.js` | Graphics: water, scenery, raft, crew and spray |
+| `water.js` | The live water around the raft: waves, wakes and drifting foam |
+| `coach.js` | The first-time lesson |
 | `game.js` | Physics, sound, camera, controls and scoring |
 | `net.js` | Multiplayer rooms, and starting the game |
 
