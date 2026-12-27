@@ -84,8 +84,8 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 #tilt{position:absolute;left:23%;top:46%;transform:translate(-50%,-50%);background:#0c3a3ad9;border-radius:14px;padding:8px 14px 10px;text-align:center;text-shadow:none;font-size:15px}#tilt svg{display:block;width:150px;height:134px;margin:0 auto 2px}
 .canoe #pauseb{top:92px}@media(max-width:600px){.canoe #sign{top:150px}#tilt{top:216px;left:12px;transform:none;padding:6px 8px 8px;width:132px;font-size:14px}#tilt svg{width:112px;height:100px}}@media(max-height:480px){#tilt{top:52%;left:24%;padding:6px 10px}#tilt svg{width:104px;height:92px}}
 .riskbox{background:#170303f0;border:3px solid #ff3a30;border-radius:14px;color:#ff4b40;padding:12px 18px;text-align:center;text-shadow:none;font-weight:700;line-height:1.2}.riskbox b,.riskbox span{display:block}.riskbox b{font-size:clamp(30px,6.4vw,60px);line-height:1.05}.riskbox span{font-size:clamp(18px,3vw,28px);margin-top:4px}.riskbox[hidden]{display:none}
-#riskm{display:none;margin-top:14px;max-width:640px}.risky #riskm{display:block}#riskm b{font-size:clamp(28px,4.4vw,42px)}#riskm span{font-size:19px}#risk{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px)}@media(max-height:480px){#risk{padding:8px 16px}#risk b{font-size:34px}#risk span{font-size:18px}}
-#rivers .danger:not([aria-checked=true]){border-color:#ff4b40}
+.warnin{grid-column:1/-1;background:#170303;border-radius:9px;color:#ff4b40;font-style:normal;font-weight:700;font-size:17px;line-height:1.25;text-align:center;padding:9px 12px 10px;margin:7px 0 6px}.warnin strong{display:block;font-size:clamp(28px,4.4vw,38px);line-height:1.05}#risk{position:absolute;z-index:3;pointer-events:none;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px)}@media(max-height:480px){#risk{padding:8px 16px}#risk b{font-size:34px}#risk span{font-size:18px}}
+#rivers .danger{grid-column:1/-1;border-color:#ff4b40}
 .pick.three{grid-template-columns:repeat(3,1fr)}.pick.three button{padding-left:8px;padding-right:8px}
 </style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
@@ -110,7 +110,6 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <p class="rafto">Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
   <div id="craft" role="radiogroup" aria-label="Choose a boat"><button role="radio" id="craft-raft">Raft</button><button role="radio" id="craft-canoe">Kayak, for waterfalls</button></div>
   <p class="cano">Just you, a kayak and some very long drops. Go over the edge straight, then tilt the nose down as you fall. Tall falls take you right under: paddle to float up sooner.</p>
-  <div class="riskbox" id="riskm"><b>DO NOT TRY THIS</b><span>This is for professionals.</span><span>Attempt at your own risk.</span></div>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
   <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">

@@ -90,15 +90,15 @@ const canoe = (() => {
   }
 
   // the tilt gauge: line up the kayak with the green wedge while you fall
-  // the red warning: at the start, and again before the big fall
-  function risk() { const q = R.def.warn && R.drops.at(-1); $('risk').hidden = !(on && q && mode === 'run' && !G.cap && (G.time < 6 || G.s > q.s - 75 && G.s < q.s - 14)); }
+  // the red warning: one second, just before the big fall
+  function risk() { const q = R.def.warn && R.drops.at(-1); if (on && q && mode === 'run' && !C.warned && G.s > q.s - 12 && G.s < q.s + 2) C.warned = G.time; $('risk').hidden = !(on && mode === 'run' && C.warned && G.time - C.warned < 1); }
   function gauge() { risk(); const el = $('tilt'), up = on && C.fly && C.h > 1.8 && mode === 'run'; el.hidden = !up; if (!up) return; const i = ideal(C.h), p = (a, r) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
     if (C.drawn !== C.h) { C.drawn = C.h; $('tiltz').setAttribute('d', `M0 0L${p(i - .22, 58)}A58 58 0 0 1 ${p(i + .22, 58)}Z`); $('tiltk').textContent = touch() ? 'Paddle: nose down. Back: nose up' : 'W: nose down. S: nose up'; }
     $('tiltb').setAttribute('transform', `rotate(${(-G.pitch * 57.3).toFixed(1)})`); $('tiltb').setAttribute('fill', Math.abs(-G.pitch - i) < .22 ? '#8fe0c4' : '#ffc81f'); }
 
   return { hull, solo, get on() { return on; }, tint(c) { hull.children[0].material.color.set(c || '#d63a26'); }, get fly() { return !!C.fly; }, get dive() { return !!C.dive || C.hop > 0; }, step, gauge, sea, get stats() { return C; },
     // called by reset(): put the right boat on the water
-    setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); document.body.classList.toggle('risky', !!R.def.warn); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.visible = !on; $('airl').textContent = on ? 'Kayak' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
+    setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.visible = !on; $('airl').textContent = on ? 'Kayak' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
     pose(menu, e) { solo.visible = menu; if (menu) solo.arm.oar(...twin(1, 0, 0, false), e, SH); },
     eye(v) { v.set(0, (cam.aspect < 1 ? 1.2 : 1.02) - (holding() ? .14 : 0), .62); },
     body() { return C.fly || C.dive && C.dive.u > .12 ? null : { x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2.2, w: .45 }; },
