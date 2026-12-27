@@ -24,6 +24,7 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 | `scene.js` | Graphics: water, scenery, raft, crew and spray |
 | `water.js` | The live water around the raft: waves, wakes and drifting foam |
 | `coach.js` | The first-time lesson |
+| `people.js` | The people: faces, hair, helmets, vests |
 | `canoe.js` | Kayak mode: the boat, free fall, landings and rolling |
 | `game.js` | Physics, sound, camera, controls and scoring |
 | `net.js` | Multiplayer rooms, and starting the game |
