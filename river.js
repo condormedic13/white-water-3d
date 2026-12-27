@@ -9,7 +9,7 @@ function makeRiver(def) {
   const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g);
     return lerp(lerp(hash(i, j), hash(i + 1, j), f), lerp(hash(i, j + 1), hash(i + 1, j + 1), f), g); };
 
-  const drops = def.drops.map(([s, h]) => ({ s, h, len: 3 + h * .6 }));
+  const drops = def.drops.map(([s, h]) => ({ s, h, len: def.canoe ? 1.8 + h * .08 : 3 + h * .6 }));
   const N = S1 - S0 + 1, P = [];
   const at = s => reaches.find(r => s < r[0]) || reaches.at(-1);
   for (let k = 1; k <= 6; k++) { // each parameter, eased between reaches

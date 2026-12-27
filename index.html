@@ -79,15 +79,20 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 .lesson #sign,.lesson #score,.lesson #say{display:none}
 @media(max-width:699px){#coach{top:12px;width:calc(100% - 28px);padding:9px 14px 11px}.lesson #map{display:none}.lesson #stats{top:216px}.lesson #pauseb{top:216px;left:auto;right:14px}}
 @media(max-height:480px){#coach{top:10px;width:42vw;min-width:0;padding:8px 14px}#coacht{font-size:21px}#coach p{font-size:15px;margin:3px 0 7px}#coachskip{margin-top:7px}}
+#craft{display:grid;grid-template-columns:auto auto;gap:8px;margin-top:16px;justify-content:start}#craft button{background:#0c3a3ab0;border:2px solid #ffffff38}#craft button[aria-checked=true]{background:#fff;color:#0b3030;border-color:#fff}
+.cano,.canoe .rafto,.canoe #menu dl:not(.cano),.canoe .crew,.canoe #friends-open,.canoe #learn{display:none!important}.canoe p.cano{display:block!important}.canoe:not(.touching) dl.keysonly,.canoe.touching dl.thumbsonly{display:grid!important}
+#tilt{position:absolute;left:23%;top:46%;transform:translate(-50%,-50%);background:#0c3a3ad9;border-radius:14px;padding:8px 14px 10px;text-align:center;text-shadow:none;font-size:15px}#tilt svg{display:block;width:150px;height:134px;margin:0 auto 2px}
+.canoe #pauseb{top:92px}@media(max-width:600px){.canoe #sign{top:150px}#tilt{top:216px;left:12px;transform:none;padding:6px 8px 8px;width:132px;font-size:14px}#tilt svg{width:112px;height:100px}}@media(max-height:480px){#tilt{top:52%;left:24%;padding:6px 10px}#tilt svg{width:104px;height:92px}}
 </style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
 <canvas id="lens" aria-hidden="true"></canvas><div id="dunk"></div>
 <div id="hud" hidden>
-  <div id="stats">Raft air<div id="air"><i></i></div><div class="crew"><span id="c0"><i style="background:#b3222e"></i>Mo</span><span id="c1"><i style="background:#b3222e"></i>Juno</span><span id="c2"><i style="background:#e9a21d"></i>Ash</span><span id="c3"><i style="background:#2b3f9c"></i>Bea</span></div></div>
+  <div id="stats"><span id="airl">Raft air</span><div id="air"><i></i></div><div class="crew"><span id="c0"><i style="background:#b3222e"></i>Mo</span><span id="c1"><i style="background:#b3222e"></i>Juno</span><span id="c2"><i style="background:#e9a21d"></i>Ash</span><span id="c3"><i style="background:#2b3f9c"></i>Bea</span></div></div>
   <button id="pauseb" class="alt">Pause</button>
   <div id="score"><span id="pts">0</span><small id="clock">0:00</small><small id="place"></small></div>
   <svg id="map" aria-hidden="true"></svg>
   <div id="sign"><b></b><span></span></div>
+  <div id="tilt" hidden><svg viewBox="-34 -26 98 88" aria-hidden="true"><path id="tiltz" fill="#4fc795" fill-opacity=".75"/><path id="tiltb" d="M-30 -7Q-24 5 0 5T44 5Q56 4 60 -7Q50 -3 44 -3H-14Q-22 -3 -30 -7Z" fill="#ffc81f"/></svg><span id="tiltk"></span></div>
   <div id="say" role="status"></div>
   <div id="coach" hidden><small id="coachn"></small><b id="coacht"></b><p id="coachd" aria-live="polite"></p><div class="bar"><i id="coachp"></i></div><button class="alt" id="coachskip">Skip lesson</button></div>
   <div id="touch">
@@ -97,7 +102,9 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 </div>
 <section class="screen" id="menu">
   <h1>Wild Rivers</h1>
-  <p>Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
+  <p class="rafto">Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
+  <div id="craft" role="radiogroup" aria-label="Choose a boat"><button role="radio" id="craft-raft">Raft</button><button role="radio" id="craft-canoe">Canoe, for waterfalls</button></div>
+  <p class="cano">Just you, a canoe and some very long drops. Go over the edge straight, then tilt the nose down as you fall.</p>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
   <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">
@@ -105,6 +112,16 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
     <dt><kbd>Space</kbd></dt><dd>Hold on. Do it at big drops and waves, nose first, or you can flip. If you do, swim to the raft and hold it to turn the raft over</dd>
     <dt><kbd>Mouse</kbd></dt><dd>Look around. <kbd>Esc</kbd> pauses and frees it</dd>
+  </dl>
+  <dl class="cano keysonly">
+    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Paddle forward, back-paddle. In the air: tilt the nose down, up</dd>
+    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
+    <dt><kbd>Space</kbd></dt><dd>Brace for a landing. If you tip over, hold it to roll back up</dd>
+  </dl>
+  <dl class="cano thumbsonly">
+    <dt><kbd>Paddle</kbd><kbd>Back</kbd></dt><dd>Paddle forward, slow down. In the air: tilt the nose down, up</dd>
+    <dt><kbd>◀</kbd><kbd>▶</kbd></dt><dd>Turn</dd>
+    <dt><kbd>Hold on</kbd></dt><dd>Brace for a landing. If you tip over, hold it to roll back up</dd>
   </dl>
   <dl class="thumbs">
     <dt><kbd>Paddle</kbd></dt><dd>Hold to paddle forward. Back slows you down. Your crew tires, so ease off to let them rest</dd>
@@ -140,8 +157,10 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 <script src="water.js"></script>
 <script src="courses.js"></script>
 <script src="courses-more.js"></script>
+<script src="falls.js"></script>
 <script src="scene.js"></script>
 <script src="game.js"></script>
+<script src="canoe.js"></script>
 <script src="coach.js"></script>
 <script src="net.js"></script>
 </body></html>
