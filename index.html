@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Wild Rivers</title>
+<meta name="claude:search" content="Wild Rivers is a first-person whitewater rafting game in 3D. Pick one of thirteen rivers that differ in length, width, scenery and difficulty, then guide a yellow raft and four crewmates through boulders, waves and drops. Keyboard and touch controls. Also: river rafting simulator, rapids game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff;--deep:#0c3a3a;--sun:#ffc81f;--bad:#ff6a4d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#12403f;color:var(--ink);font:600 16px/1.45 "National Park",Overpass,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:10px;padding:8px 18px}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.go{background:var(--sun);color:#1d1a05;font-weight:800;font-size:20px;padding:12px 30px}
+.go:hover{background:#ffd95c}
+.alt{background:#0c3a3ad9}
+.alt:hover{background:#14504f}
+/* screens */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:safe center;touch-action:pan-y;padding:24px max(6vw,20px);overflow:auto;background:linear-gradient(90deg,#072a2bf2,#072a2bb8 45%,#072a2b00 85%)}
+.screen>*{max-width:460px;margin:0}
+h1,h2{font-weight:800;line-height:1.02;font-size:clamp(38px,6vw,56px);letter-spacing:-.01em}
+h2{font-size:clamp(34px,6vw,52px)}
+.screen p{margin-top:14px;font-weight:400;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;margin-top:20px!important;font-weight:400;align-items:center}
+dt{display:flex;gap:4px}dd{margin:0}
+kbd{font:600 14px/1 inherit;font-family:inherit;background:#fff;color:#0c3a3a;border-radius:5px;padding:6px 8px;min-width:27px;text-align:center}
+#tally{width:100%;margin-top:18px;border-collapse:collapse;font-weight:400}
+#tally td{padding:7px 0;border-bottom:1px solid #ffffff40}#tally td+td{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+#tally tr:last-child td{border:0;font-size:26px;font-weight:800;color:var(--sun)}
+#rivers{display:grid;gap:7px;margin-top:14px;width:100%}
+#rivers button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;text-align:left;background:#0c3a3ab0;border:2px solid #ffffff38;padding:5px 14px;font-weight:400;font-size:15px;line-height:1.35}
+#rivers button:hover{border-color:#fff}#rivers button[aria-checked=true]{background:#fff;color:#0b3030;border-color:#fff}
+@media(min-width:700px){#rivers{grid-template-columns:1fr 1fr;max-width:640px!important}}#menu .row{position:sticky;bottom:-24px;padding:10px 0 14px;margin:8px 0 0;z-index:1;background:linear-gradient(#072a2b00,#072a2b 25%);width:100%;flex:none}@media(min-width:700px){#menu .row{background:none;position:fixed;right:28px;bottom:24px;width:auto;padding:0;margin:0}}
+#r-devil{grid-column:1/-1;border-color:#ff6a4d!important}#r-devil[aria-checked=false]{background:#4a1216d9}
+#rivers b{font-size:19px;font-weight:800}#rivers svg{grid-column:1/-1;width:100%;height:15px;margin:1px 0}
+#rivers span:nth-of-type(1){text-align:right;align-self:center}
+/* friends */
+#friends label{display:block;margin:16px 0 5px}#friends input,#friends select{font:inherit;color:#0b3030;background:#fff;border:0;border-radius:10px;min-height:46px;padding:8px 14px;width:100%;user-select:text;-webkit-user-select:text}
+#fmake{margin-top:16px}.pair{display:flex;gap:12px;align-items:center;justify-content:space-between}#fjoin,#froom{width:100%}#fcode{text-transform:uppercase;letter-spacing:.12em}#froom .pair{margin-top:16px}#fshow{display:block;font-size:38px;font-weight:800;line-height:1.1;letter-spacing:.1em;color:var(--sun);user-select:text;-webkit-user-select:text}
+#fwho,#board{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px;width:100%}#fwho li,#board b{border-left:6px solid;padding-left:10px}#board li{display:flex;justify-content:space-between;gap:12px;font-weight:400}#board b{font-weight:800}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.pick button{background:#0c3a3ab0;border:2px solid #ffffff38}.pick button[aria-checked=true]{background:#fff;color:#0b3030}.pick button:disabled,select:disabled{cursor:default;opacity:1}#friends .go:disabled{opacity:.65;cursor:default}#friends #fhow{margin-top:8px;font-size:15px}#fmsg:empty{display:none}
+/* hud */
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 5px #0008}
+#stats{position:absolute;left:14px;top:12px;background:#0c3a3acc;border-radius:10px;padding:7px 13px 9px;text-shadow:none;width:min(200px,52vw)}
+#air{height:14px;border-radius:8px;background:#0c3a3ab3;overflow:hidden;margin:3px 0 9px;border:2px solid #fff}
+#air i{display:block;height:100%;width:100%;background:var(--sun);transform-origin:0 50%}
+#air.low i{background:var(--bad)}
+.crew span{display:flex;align-items:center;gap:7px;white-space:nowrap;line-height:1.35}
+.crew i{width:15px;height:15px;flex:none;border-radius:50%;border:2px solid #fff}
+.crew .out{color:#ffb3a1}.crew .gone{color:#c3cfcd;opacity:.75}.crew .out i{background:none!important;border-style:dashed}
+#score{position:absolute;right:14px;top:12px;background:#0c3a3acc;border-radius:10px;padding:7px 13px;text-shadow:none;text-align:right;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#score small{display:block;font-size:15px;font-weight:600;margin-top:3px}
+#map{position:absolute;right:16px;top:112px;height:min(46vh,380px);width:50px;overflow:visible;filter:none}
+#sign{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;width:min(480px,calc(100% - 150px));transition:opacity .4s;opacity:0}
+#sign{background:#0c3a3acc;border-radius:12px;padding:10px 18px 9px;text-shadow:none;width:max-content!important;max-width:calc(100% - 150px)}#sign b{display:block;font-size:clamp(25px,5vw,40px);font-weight:800;line-height:1.05}
+#say{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:#0c3a3ae0;padding:9px 18px;border-radius:10px;font-size:18px;text-align:center;transition:opacity .25s;opacity:0;max-width:calc(100% - 32px);text-shadow:none}
+#say.warn{background:var(--sun);color:#1d1a05;font-weight:800}
+#pauseb{position:absolute;left:14px;top:176px;pointer-events:auto;font-size:15px;padding:6px 14px}
+#dunk{position:absolute;inset:0;background:radial-gradient(circle at 50% 20%,#7fd3bd,#0f5a57 55%,#062c2f);opacity:0;transition:opacity .25s;pointer-events:none}
+#lens{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#touch{display:none;position:absolute;left:0;right:0;bottom:0;padding:14px;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#touch div{display:flex;gap:10px;align-items:flex-end}
+#touch button{pointer-events:auto;background:#0c3a3ab8;border:2px solid #ffffffb0;min-width:62px;min-height:62px;padding:6px 10px;touch-action:none}
+#touch button.on{background:var(--sun);color:#1d1a05}
+#touch svg{width:26px;height:26px;display:block;margin:auto}
+.touching #touch{display:flex}.touching #say{bottom:27%}
+@media(max-width:600px){.screen{background:linear-gradient(0deg,#072a2bf5 40%,#072a2b80)}#sign{top:27%;width:calc(100% - 120px)}#touch button{min-width:54px}#touch div{gap:7px}#touch{padding:10px}}
+dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
+@media(max-width:600px){#stats{width:150px}#sign{top:232px;max-width:calc(100% - 28px)}#map{height:34vh;width:38px}#say{width:max-content;font-size:16px;padding:8px 14px}.touching #say{bottom:104px}#touch{padding:12px 10px 18px}#touch button{min-height:66px}}
+@media(max-height:480px){.screen{justify-content:flex-start;padding-top:14px}.screen p{margin-top:6px}#rivers{margin-top:8px}dl{gap:4px 14px}h1{font-size:32px}
+#sign{top:10px;max-width:46vw;padding:6px 16px}#sign b{font-size:22px}#say{font-size:16px;padding:6px 14px}.touching #say{bottom:16px;max-width:36vw}#map{top:106px;height:36vh}#pauseb{top:170px}#touch{padding:12px 18px}#touch button{min-width:70px}#menu .row{position:fixed;right:20px;bottom:14px;width:auto;padding:0;margin:0}}
+@media(max-width:380px){#touch div{gap:5px}#touch{padding:12px 7px 18px}#touch button{min-width:48px;padding:6px 7px;font-size:15px}}
+</style></head><body>
+<canvas id="view" aria-label="First-person view from the raft"></canvas>
+<canvas id="lens" aria-hidden="true"></canvas><div id="dunk"></div>
+<div id="hud" hidden>
+  <div id="stats">Raft air<div id="air"><i></i></div><div class="crew"><span id="c0"><i style="background:#b3222e"></i>Mo</span><span id="c1"><i style="background:#b3222e"></i>Juno</span><span id="c2"><i style="background:#e9a21d"></i>Ash</span><span id="c3"><i style="background:#2b3f9c"></i>Bea</span></div></div>
+  <button id="pauseb" class="alt">Pause</button>
+  <div id="score"><span id="pts">0</span><small id="clock">0:00</small><small id="place"></small></div>
+  <svg id="map" aria-hidden="true"></svg>
+  <div id="sign"><b></b><span></span></div>
+  <div id="say" role="status"></div>
+  <div id="touch">
+    <div><button data-k="left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z" fill="currentColor"/></svg></button><button data-k="right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="M8 3l10 9-10 9z" fill="currentColor"/></svg></button></div>
+    <div><button data-k="back">Back</button><button data-k="hold">Hold on</button><button data-k="fwd">Paddle</button></div>
+  </div>
+</div>
+<section class="screen" id="menu">
+  <h1>Wild Rivers</h1>
+  <p>Ride the rapids, stay off the rocks and keep your crew of four in the boat. If someone falls in, you have 30 seconds to reach them.</p>
+  <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
+  <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" data-mute>Sound on</button></div>
+  <dl class="keys">
+    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Paddle forward, back-paddle</dd>
+    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
+    <dt><kbd>Space</kbd></dt><dd>Hold on. Do it at big drops and waves, nose first, or you can flip. If you do, swim to the raft and hold it to turn the raft over</dd>
+    <dt><kbd>Mouse</kbd></dt><dd>Look around. <kbd>Esc</kbd> pauses and frees it</dd>
+  </dl>
+  <dl class="thumbs">
+    <dt><kbd>Paddle</kbd></dt><dd>Hold to paddle forward. Back slows you down</dd>
+    <dt><kbd>◀</kbd><kbd>▶</kbd></dt><dd>Hold to turn</dd>
+    <dt><kbd>Hold on</kbd></dt><dd>Hold it at big drops and waves, nose first, or you can flip. If you do, swim to the raft and hold it to turn the raft over</dd>
+    <dt><kbd>Drag</kbd></dt><dd>Drag the river to look around</dd>
+  </dl>
+</section>
+<section class="screen" id="friends" hidden>
+  <h2>Play with friends</h2>
+  <div id="fjoin">
+    <label for="fname">Your name</label><input id="fname" maxlength="12" autocomplete="off" placeholder="Paddler">
+    <button class="go" id="fmake">Make a room</button>
+    <label for="fcode">Or join a friend’s room with its code</label><div class="pair"><input id="fcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button class="alt" id="fgo">Join</button></div>
+  </div>
+  <div id="froom" hidden>
+    <div class="pair"><span>Room code<b id="fshow"></b></span><button class="alt" id="fcopy">Copy invite link</button></div>
+    <ul id="fwho" aria-label="Players"></ul>
+    <div class="pick" role="radiogroup" aria-label="Rafts"><button role="radio" id="fsame">Same raft</button><button role="radio" id="fsep">Separate rafts</button></div>
+    <p id="fhow"></p>
+    <label for="friver">River</label><select id="friver"></select>
+    <div class="row"><button class="go" id="fstart">Push off</button><button class="alt" id="fleave">Leave room</button></div>
+  </div>
+  <p id="fmsg" role="status"></p>
+  <div class="row"><button class="alt" id="fback">Back</button></div>
+</section>
+<section class="screen" id="paused" hidden><h2>Eddied out</h2><p id="pausedp">The river will wait.</p><div class="row"><button class="go" id="resume">Keep going</button><button class="alt" id="restart">Start over</button><button class="alt" data-menu>Change river</button><button class="alt" data-mute>Sound on</button></div></section>
+<section class="screen" id="end" hidden><h2 id="endt"></h2><p id="endp"></p><table id="tally"></table><ol id="board"></ol><div class="row"><button class="go" id="again">Run it again</button><button class="alt" data-menu>Change river</button></div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="river.js"></script>
+<script src="courses.js"></script>
+<script src="courses-more.js"></script>
+<script src="scene.js"></script>
+<script src="game.js"></script>
+<script src="net.js"></script>
+</body></html>
