@@ -1,4 +1,4 @@
-// Canoe rivers: short, steep and full of waterfalls. Same format as courses.js, with canoe: 1. drops: [at m, height m].
+// Kayak rivers: short, steep and full of waterfalls. Same format as courses.js, with canoe: 1. drops: [at m, height m].
 COURSES.push(...[
   { id: 'fern', canoe: 1, name: 'Fern Steps', grade: 'Falls up to 6 m, good first run', length: 760, par: 210, seed: 223, shape: 'valley', bends: [16, 70, 6, 31], sway: .8, gate: 3, trees: 2.6, gold: .3, ridge: .16, snow: 0, fog: .0046,
     drops: [[150, 2.5], [265, 3.5], [390, 4.5], [515, 5], [660, 6]], bags: [215, 450, 590],
@@ -114,7 +114,7 @@ COURSES.push(...[
       [965, 20, 4.7, .26, .007, 5, 85, 0, "Cinder Falls", '21 m'],
       [9999, 40, 2.8, .05, .002, 12, 56, 0]] },
 
-  { id: 'worlds', canoe: 1, name: "World’s End", grade: 'Falls up to 35 m, the biggest of all', length: 1650, par: 400, seed: 277, shape: 'gorge', bends: [22, 88, 8, 40], sway: .95, gate: 3, trees: 2, gold: 0, ridge: .16, snow: 0, fog: 0.0085,
+  { id: 'worlds', canoe: 1, name: "World’s End", grade: 'Falls up to 35 m, foggy gorge', length: 1650, par: 400, seed: 277, shape: 'gorge', bends: [22, 88, 8, 40], sway: .95, gate: 3, trees: 2, gold: 0, ridge: .16, snow: 0, fog: 0.0085,
     drops: [[150, 10], [298, 14], [450, 12], [508, 16], [773, 22], [985, 35]], bags: [250, 430, 820, 1000, 1130],
     look: { deep: '#24403f', shallow: '#8aa8a0', rock: ['#3a4043', '#565e60', '#7a8280'], soil: '#55564a', grass: '#4f6348', sky: '#aebdbd', haze: '#c3cfcd', cloud: '#c9d3d1', light: .7, sun: [.62, .66, .66], amb: [.56, .62, .64] },
     reaches: [

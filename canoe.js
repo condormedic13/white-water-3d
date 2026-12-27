@@ -1,18 +1,19 @@
-// Canoe mode: one person, a wooden canoe and waterfalls. You leave the lip and fall freely; how you land depends on how far the nose is tilted down.
-// Then the canoe goes under, deeper after a taller fall, and comes up bow first with a small hop.
+// Kayak mode (called canoe in the code): one person, a kayak and waterfalls. You leave the lip and fall freely; how you land depends on how far the nose is tilted down.
+// Then the kayak goes under, deeper after a taller fall, and comes up bow first with a small hop.
 const canoe = (() => {
-  // the boat: an open hull with raised ends
-  const hull = new THREE.Group(); { const L = 2.35, n = 28, m = 12, P = [], I = [], half = z => .41 * (1 - Math.abs(z / L) ** 2.6) + .012, top = z => .3 + .26 * Math.abs(z / L) ** 3.2, low = z => -.1 + .3 * Math.abs(z / L) ** 5;
-    for (let i = 0; i <= n; i++) { const z = (i / n * 2 - 1) * L, w = half(z), t = top(z), b = low(z); for (let j = 0; j <= m; j++) { const a = Math.PI * j / m, c = Math.cos(a), s = Math.sin(a); P.push(-Math.sign(c) * Math.abs(c) ** .55 * w, t - (t - b) * s ** .6, z); } }
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; I.push(a, b, c, b, d, c); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
-    const inner = g.clone().scale(.95, .96, .985).translate(0, .012, 0), wood = mat('#b5713a', { roughness: .75 }), rail = mat('#e3bd7e', { roughness: .5 }); hull.add(new THREE.Mesh(g, mat('#a8322a', { roughness: .35, side: 2 })), new THREE.Mesh(inner, mat('#b5713a', { roughness: .75, side: 2 })));
-    for (const q of [-1, 1]) hull.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(15)].map((_, i) => { const z = (i / 7 - 1) * L; return V(q * half(z), top(z), z); })), 40, .022, 8), rail));
-    for (let z = -1.8; z <= 1.81; z += .3) { const w = half(z) * .88; hull.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-w, top(z) - .03, z), V(-w * .84, .07, z), V(0, low(z) + .035, z), V(w * .84, .07, z), V(w, top(z) - .03, z)]), 14, .013, 5), rail)); }
-    for (const z of [-1.15, .55]) { const s = new THREE.Mesh(new THREE.BoxGeometry(half(z) * 1.9, .03, .24), wood); s.position.set(0, .23, z); hull.add(s); }
-    const bar = new THREE.Mesh(CYL, rail); limb(bar, V(-half(-.3), .29, -.3), V(half(-.3), .29, -.3), .022); hull.add(bar); shadowy(hull);
-    const sh = new THREE.Shape(); for (let i = 0; i <= 20; i++) { const z = (i / 10 - 1) * L; i ? sh.lineTo(half(z), z) : sh.moveTo(half(z), z); } for (let i = 20; i >= 0; i--) { const z = (i / 10 - 1) * L; sh.lineTo(-half(z), z); }
-    const lid = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ colorWrite: false, side: 2 })); lid.position.y = .29; lid.renderOrder = 2; hull.add(lid); }
+  // the boat: a closed whitewater kayak with a cockpit and a spray skirt
+  const hull = new THREE.Group(); { const L = 2.25, n = 44, m = 14, half = z => .33 * (1 - Math.abs(z / L) ** 2.3) + .012, mid = z => .1 + .27 * Math.abs(z / L) ** 2.5, tall = z => .2 * Math.sqrt(1 - Math.abs(z / L) ** 5) + .012;
+    const at = (z, a) => { const c = Math.cos(a), s = Math.sin(a); return V(Math.sign(c) * Math.abs(c) ** .75 * half(z), mid(z) + Math.sign(s) * Math.abs(s) ** .85 * tall(z), z); };
+    const skin = (from, to) => { const P = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const u = i / n * 2 - 1, p = at(Math.sin(u * Math.PI / 2) * L, lerp(from, to, j / m)); P.push(p.x, p.y, p.z); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; I.push(a, c, b, b, c, d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
+    const pale = mat('#f1ead8', { roughness: .35, side: 2 }), black = mat('#1f2528', { roughness: .8, side: 2 }), cord = mat('#f0dc1e', { roughness: .6 }), add = (g, m) => { const o = new THREE.Mesh(g, m); hull.add(o); return o; }, line = (pts, r, m) => add(tube(pts, r, 40), m);
+    add(skin(0, Math.PI), mat('#d63a26', { roughness: .3, side: 2 })); add(skin(Math.PI, Math.PI * 2), pale);
+    for (const a of [0, Math.PI]) line([...Array(21)].map((_, i) => at((i / 10 - 1) * L * .995, a)), .011, black); // the seam
+    for (const a of [1.2, Math.PI - 1.2]) line([...Array(12)].map((_, i) => at(-L * .93 + i * .165, a).add(V(0, .002, 0))), .01, pale); // racing stripes
+    const X = (z0, z1) => { for (const q of [-1, 1]) line([...Array(9)].map((_, i) => at(lerp(z0, z1, i / 8), Math.PI / 2 + q * (i / 4 - 1) * .8).add(V(0, .006, 0))), .007, cord); }; X(-.95, -.55); X(1.25, 1.6); // deck cords
+    for (const q of [-1, 1]) line([at(q * 2.02, Math.PI / 2), at(q * 2.1, Math.PI / 2).add(V(0, .06, 0)), at(q * 2.18, Math.PI / 2)], .012, black); // grab loops
+    // cockpit rim, and the skirt that keeps the water out
+    const oval = g => g.scale(.255, 1, .42).translate(0, 0, .52); add(oval(turned([[.96, .2], [.98, .335]], 40)), black); add(oval(turned([[1.0, .325], [1.07, .335], [1.0, .35]], 40)), black); add(oval(turned([[1.01, .348], [.9, .368], [.72, .375], [.001, .385]], 40)), mat('#2c3439', { roughness: .9, side: 2 }));
+    add(turned([[.215, .372], [.19, .4], [.178, .47], [.001, .472]], 28).translate(0, 0, .6), black); shadowy(hull); }
   const solo = person('#2f6fd0', '#e08a1e', '#26305c', 0, 'solo'); solo.position.set(0, .24, .6); hull.add(solo);
   const raftParts = raft.children.filter(o => o !== me && o !== helm && !mates.some(m => m.g === o)); hull.visible = false; raft.add(hull);
 
@@ -31,7 +32,7 @@ const canoe = (() => {
 
   let on = false, C = {}; const touch = () => document.body.classList.contains('touching');
   const ideal = h => .32 + .5 * clamp((h - 2) / 14, 0, 1); // the best nose-down angle: steeper for a longer fall
-  const hurt = n => { if (G.cap) return; const had = G.air; G.air = Math.max(0, G.air - n); if (had && !G.air) { say('The canoe is swamped! It is slow and tips easily', true); sayT = 4; } };
+  const hurt = n => { if (G.cap) return; const had = G.air; G.air = Math.max(0, G.air - n); if (had && !G.air) { say('The kayak is swamped! It is slow and tips easily', true); sayT = 4; } };
   function tip(side) { if (G.cap) return; G.cap = .001; G.right = 0; G.up = false; G.flipSide = side || 1; G.swims++; C.under = 0; wetLens(1); burst(.7, 700, .8); say(touch() ? 'Upside down! Press Hold on to roll up' : 'Upside down! Hold Space to roll up', true); sayT = 6; }
   function land(fall, v, cross, hold) { const h = C.h || fall, err = Math.abs(-G.pitch - ideal(h)) + Math.max(0, cross - .4) * 1.2 - (hold ? .1 : 0), big = Math.min(1, fall / 14), deg = Math.round(-G.pitch * 57.3), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw);
     for (let k = 0; k < 3; k++) splash(G.x + hx * (k - 1), G.y + .3, G.s + hs * (k - 1), 40 + fall * 9 | 0, 3 + fall * .35, .14 + big * .12, 1.8); G.shake = Math.min(1.4, .3 + big); wetLens(.5 + big * 1.2); burst(Math.min(1, .4 + big), 900, .7 + big); tone(48, .5, .45, 'sine');
@@ -44,7 +45,7 @@ const canoe = (() => {
   function step(dt) {
     G.time += dt; time += dt; const [fx, fv] = R.flow(G.x, G.s), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
     const push = run && !hold ? (keys.fwd ? 1 : 0) - (keys.back ? .7 : 0) : 0, turn = run && !hold ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0, flying = C.fly, dv = C.dive;
-    G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn; if (turn) G.side = -turn; else if (G.act && Math.floor(G.stroke / 3) % 2 !== C.sw) { C.sw = Math.floor(G.stroke / 3) % 2; G.side = C.sw ? -1 : 1; }
+    G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn; G.side = turn || (Math.floor(G.stroke) % 2 ? -1 : 1);
     const was = G.stroke; if (G.act) G.stroke += dt / .72; const pull = G.stroke % 1 < .5 ? 1.45 : .5; if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.13, 1700, .25); splash(G.x + rx * G.side * .9 + hx * .6, G.y + .1, G.s + rs * G.side * .9 + hs * .6, 6, 1.8, .05); }
     if (!flying) { const th = 2.5 * pull * (push || (turn ? .25 : 0)) * (G.air ? 1 : .65) * (dv ? .35 : 1); G.vx += (hx * th + (fx - G.vx) * .8) * dt; G.vs += (hs * th + (fv - G.vs) * .8) * dt; }
     G.om += (turn * (flying ? .7 : 3.1 * (pull * .5 + .5)) - G.om * (flying ? .6 : 2) - (flying ? 0 : .5 * Math.sin(G.yaw - fyaw)) + (flying ? 0 : (noise(G.s * .2, time * .5) - .5) * R.amp(G.x, G.s) * 1.8)) * dt;
@@ -81,24 +82,24 @@ const canoe = (() => {
     if (G.cap) { C.under += dt; if (!G.up) { G.cap = Math.min(1, G.cap + dt / .45); const go = mode === 'run' && keys.hold; G.right = clamp(G.right + (go ? 1 / .9 : C.under > 7 ? 1 : -.8) * dt, 0, 1); if (G.right >= 1 && G.cap >= 1) { G.up = true; burst(.6, 1100, .6); splash(G.x, G.y + .4, G.s, 50, 3.5, .14, 1.6); wetLens(1); say('Rolled back up'); tone(440, .15); tone(660, .25, .16, 'triangle', .1); } } else { G.cap = Math.max(0, G.cap - dt / .5); if (!G.cap) { G.right = 0; G.up = false; } } }
     if (C.dive && Math.random() < dt * 30) bubble(1, 1.4);
 
-    for (const k of bagObjs) if (!k.done && Math.hypot(G.x - k.x, G.s - k.s) < 2.1 && !C.fly) { k.done = true; k.o.visible = false; G.bags++; G.score += 50; G.air = Math.min(100, G.air + 25); say('Repair kit. Canoe +25'); tone(300, .12, .2, 'sine'); tone(450, .2, .2, 'sine', .1); }
+    for (const k of bagObjs) if (!k.done && Math.hypot(G.x - k.x, G.s - k.s) < 2.1 && !C.fly) { k.done = true; k.o.visible = false; G.bags++; G.score += 50; G.air = Math.min(100, G.air + 25); say('Repair kit. Kayak +25'); tone(300, .12, .2, 'sine'); tone(450, .2, .2, 'sine', .1); }
     const done = R.rapids[G.cleared]; if (done && G.s > done.to) { G.cleared++; G.score += 100; }
     R.rapids.forEach((r, i) => { if (i > G.rapid && G.s > r.from - 20) { G.rapid = i; sign(r.name, r.cls); } });
     for (const q of R.drops) if (G.s > q.s - 30 && G.s < q.s - 2 && G.call !== q) { G.call = q; say(`${q.h} metre waterfall! Go over straight`, true); sayT = 3; }
     if (G.s > R.FINISH && playing()) finish(true);
   }
 
-  // the tilt gauge: line up the canoe with the green wedge while you fall
+  // the tilt gauge: line up the kayak with the green wedge while you fall
   // the red warning: at the start, and again before the big fall
   function risk() { const q = R.def.warn && R.drops.at(-1); $('risk').hidden = !(on && q && mode === 'run' && !G.cap && (G.time < 6 || G.s > q.s - 75 && G.s < q.s - 14)); }
   function gauge() { risk(); const el = $('tilt'), up = on && C.fly && C.h > 1.8 && mode === 'run'; el.hidden = !up; if (!up) return; const i = ideal(C.h), p = (a, r) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
     if (C.drawn !== C.h) { C.drawn = C.h; $('tiltz').setAttribute('d', `M0 0L${p(i - .22, 58)}A58 58 0 0 1 ${p(i + .22, 58)}Z`); $('tiltk').textContent = touch() ? 'Paddle: nose down. Back: nose up' : 'W: nose down. S: nose up'; }
     $('tiltb').setAttribute('transform', `rotate(${(-G.pitch * 57.3).toFixed(1)})`); $('tiltb').setAttribute('fill', Math.abs(-G.pitch - i) < .22 ? '#8fe0c4' : '#ffc81f'); }
 
-  return { hull, solo, get on() { return on; }, tint(c) { hull.children[0].material.color.set(c || '#a8322a'); }, get fly() { return !!C.fly; }, get dive() { return !!C.dive || C.hop > 0; }, step, gauge, sea, get stats() { return C; },
+  return { hull, solo, get on() { return on; }, tint(c) { hull.children[0].material.color.set(c || '#d63a26'); }, get fly() { return !!C.fly; }, get dive() { return !!C.dive || C.hop > 0; }, step, gauge, sea, get stats() { return C; },
     // called by reset(): put the right boat on the water
-    setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, sw: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); document.body.classList.toggle('risky', !!R.def.warn); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.position.y = on ? .13 : -.04; $('airl').textContent = on ? 'Canoe' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
-    pose(menu, e) { solo.visible = menu; if (menu) solo.arm.pose(...paddle(solo, 1, 0, 0, false), e, SH); },
+    setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); document.body.classList.toggle('risky', !!R.def.warn); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.visible = !on; $('airl').textContent = on ? 'Kayak' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
+    pose(menu, e) { solo.visible = menu; if (menu) solo.arm.oar(...twin(1, 0, 0, false), e, SH); },
     eye(v) { v.set(0, (cam.aspect < 1 ? 1.2 : 1.02) - (holding() ? .14 : 0), .62); },
     body() { return C.fly || C.dive && C.dive.u > .12 ? null : { x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2.2, w: .45 }; },
     summary() { return `${C.clean} perfect ${C.clean === 1 ? 'dive' : 'dives'} in ${C.falls} ${C.falls === 1 ? 'landing' : 'landings'}. Longest fall ${C.best.toFixed(1)} m${C.deepest ? `, deepest plunge ${C.deepest.toFixed(1)} m` : ''}.`; } };
