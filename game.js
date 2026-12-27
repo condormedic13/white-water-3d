@@ -13,7 +13,7 @@ const keys = {}, G = {}; let mode = 'menu', time = 0, look = { x: 0, y: 0, tx: 0
 try { best = JSON.parse(localStorage.getItem('rivers.best2')) || {}; } catch { }
 function reset() {
   Object.assign(G, { x: R.cx(14), s: 14, vx: 0, vs: 1.5, yaw: 0, om: 0, y: R.elev(14), vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, air: 100, time: 0, score: 0, cleared: 0, bags: 0, stroke: 0, side: 1, shake: 0, flip: 0, tossT: 0, rough: 0, warn: 0, rapid: -1, lip: null, bump: 0, punch: 0, hitT: 0, bow: 0, swims: 0, swim: null, hostSwim: null, cap: 0, right: 0, up: false, free: 0, touch: -9, pinS: 14, pinT: 0 });
-  for (const m of mates) board(m); for (const b of bagObjs) { b.done = false; b.o.visible = true; }
+  for (const m of mates) { board(m); m.stam = 1; m.spent = false; } G.restT = 0; for (const b of bagObjs) { b.done = false; b.o.visible = true; }
   drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
 }
 let sayT = 0, signT = 0;
@@ -28,8 +28,14 @@ function hurt(n) { if (G.swim || G.cap) return; const had = G.air; G.air = Math.
 function shock(v, side) { // how hard the crew is thrown; about 1 loses someone, from 1.35 the raft may flip
   G.shake = Math.min(1.4, G.shake + v); wetLens(v); burst(Math.min(1, .25 + v * .5), 900, .5 + v * .4);
   if (v > 1.35 && Math.random() < .2 + (v - 1.35) * 1.3 && !G.flip && !G.swim && !G.cap) { const held = G.hold; G.flip = 2.6; G.flipSide = side || 1; G.swims++; hurt(15); if (playing()) { G.right = 0; G.up = false; for (const m of mates) { if (!m.out) { overboard(m); m.x = G.x + m.side * (2 + Math.random() * 3.5); m.s = G.s + 2 + Math.random() * 8; } m.lazy = true; } say(`Flipped! ${held ? 'Hit it straighter' : 'Hold on'} next time`, true); } }
-  else if (v > (G.air ? .9 : .4) && G.tossT <= 0) { const inn = mates.filter(m => !m.out); toss(inn.find(m => m.side === side) || inn[0]); } }
+  else if (v > (G.air ? .9 : .4) && G.tossT <= 0) { const inn = mates.filter(m => !m.out).sort((a, b) => a.stam - b.stam); toss(inn.find(m => m.side === side) || inn[0]); } }
 function drift(m, dt, vx, vs) { const [fx, fv] = R.flow(m.x, m.s); m.x += (fx + vx) * dt; m.s += (fv * .92 + vs) * dt; const w = R.width(m.s) / 2 - 1, c = R.cx(m.s); m.x = clamp(m.x, c - w, c + w); for (const r of R.near(m.s)) { const dx = m.x - r.x, ds = m.s - r.s, k = Math.hypot(dx, ds) || .1; if (k < r.r + .4) { m.x = r.x + dx / k * (r.r + .4); m.s = r.s + ds / k * (r.r + .4); } } }
+// stamina: paddling flat out empties a crewmate in about 40 seconds, resting fills them in about 15.
+// Tired arms pull less; a worn-out crewmate stops paddling until they have some breath back
+const FIT = [1, .85, 1.12, .94], effort = m => m.out || m.spent ? 0 : .5 + .5 * Math.min(1, m.stam / .45);
+function tire(dt) { G.restT -= dt; mates.forEach((m, i) => { if (m.lost) return; const b = m.who ? m.who.in : 0, work = m.out ? 1 : m.spent ? 0 : m.who ? b & 15 && !(b & 16) : G.act, hold = m.who ? b & 16 : G.hold;
+  m.stam = clamp(m.stam + dt * (work ? -1 / (40 * FIT[i]) : FIT[i] / (hold ? 30 : 15)), 0, 1);
+  if (!m.stam && !m.spent) { m.spent = true; if (!m.out && G.restT <= 0 && sayT <= 0) { G.restT = 12; say(`${m.name} is worn out. Stop paddling to rest your crew`, true); } } else if (m.spent && m.stam > .35) m.spent = false; }); }
 const holding = () => keys.hold && !G.flip, playing = () => mode === 'run' || mode === 'paused'; // steps only run while paused if friends are playing
 
 function step(dt) {
@@ -37,10 +43,10 @@ function step(dt) {
   const [fx, fv] = R.flow(G.x, G.s), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx;
   // paddling
   // everyone aboard paddles: 1 left, 2 right, 4 forward, 8 back, 16 hold on
-  const list = G.flip || G.cap || G.swim && !net.crew ? [] : net.inputs(), n = mates.filter(m => !m.out).length, share = 2 / (1 + list.length); let held = 0, push = 0, turn = 0; G.act = G.fwd = false;
+  const list = G.flip || G.cap || G.swim && !net.crew ? [] : net.inputs(), n = mates.reduce((a, m) => a + effort(m), 0), share = 2 / (1 + list.length); let held = 0, push = 0, turn = 0; G.act = G.fwd = false;
   for (const b of list) { if (b & 16) { held++; continue; } const t = (b & 1) - (b >> 1 & 1); push += b & 4 ? 1 : b & 8 ? -.8 : t ? .4 : 0; turn += t; if (b & 15) G.act = true; if (b & 4) G.fwd = true; }
   const hold = G.hold = held > 0 && held * 2 >= list.length; const was = G.stroke; if (G.act) G.stroke += dt / .82; const ph = G.stroke % 1, pull = ph < .5 ? 1.45 : .5;
-  if (turn) G.side = turn > 0 ? 1 : -1; G.dir = push < 0 ? -1 : 1; G.turn = clamp(turn * share, -1.3, 1.3);
+  tire(dt); if (turn) G.side = turn > 0 ? 1 : -1; G.dir = push < 0 ? -1 : 1; G.turn = clamp(turn * share, -1.3, 1.3);
   if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.16, 1500, .3); const q = G.side; splash(G.x + rx * q * 1.4 + hx * .6, G.y + .1, G.s + rs * q * 1.4 + hs * .6, 7, 2, .06); }
   const pw = (1.15 + .3 * n) * pull, thrust = pw * push * share * (G.air ? 1 : .7);
   G.vx += (hx * thrust + (fx - G.vx) * .85) * dt; G.vs += (hs * thrust + (fv - G.vs) * .85) * dt;
@@ -130,7 +136,7 @@ function draw(dt) {
   raft.position.set(G.x, G.y + .4 * Math.abs(over) / Math.PI, -G.s); raft.rotation.set(G.pitch, G.yaw, G.roll + over);
   const own = net.stateOf(null, 0) ?? st; me.pose(...paddle(me, G.side || 1, G.stroke % 1, own, true), e, MYSH); if (helm.visible) helm.arm.pose(...paddle(helm, G.side || 1, G.stroke % 1, own, false), e, SH);
   for (const m of mates) { const g = m.g; if (m.out) { g.position.set(m.x, R.height(m.x, m.s, time) - .42, -m.s); g.rotation.set(-.25, m.side + Math.sin(time) * .4, Math.sin(time * 2.3) * .15); const w = Math.sin(time * 7 + m.side) * .18; g.arm.pose(V(-.3, .95 + w, -.15), V(.5, .95 - w, -.2), e, SH); if (m.tagged !== m.name) { if (m.tag) scene.remove(m.tag); m.tag = nameTag(m.name, '#ff8a6d'); m.tagged = m.name; scene.add(m.tag); } m.tag.position.set(m.x, g.position.y + 1.75, -m.s); }
-    else { const s = net.stateOf(m, m.side) ?? (st === 1 && G.turn && !G.fwd ? (G.side === m.side ? 1 : -1) : st); g.arm.pose(...paddle(g, m.side, (G.stroke + 1 - m.ph) % 1, s, false), e, SH); const lean = s === 2 ? -.75 : s ? -.18 - .16 * Math.cos((G.stroke % 1) * 6.28) : -.06; g.body.rotation.x += (lean - g.body.rotation.x) * e; g.arm.rotation.x = g.body.rotation.x * .5; g.position.y += (g.home.y - (s === 2 ? .16 : 0) - g.position.y) * e; } }
+    else { let s = net.stateOf(m, m.side) ?? (st === 1 && G.turn && !G.fwd ? (G.side === m.side ? 1 : -1) : st); if (m.spent && s !== 2) s = 0; g.arm.pose(...paddle(g, m.side, (G.stroke + 1 - m.ph) % 1, s, false), e, SH); const lean = s === 2 ? -.75 : s ? -.18 - .16 * Math.cos((G.stroke % 1) * 6.28) : m.spent ? -.42 + .05 * Math.sin(time * 5) : -.06; g.body.rotation.x += (lean - g.body.rotation.x) * e; g.arm.rotation.x = g.body.rotation.x * .5; g.position.y += (g.home.y - (s === 2 ? .16 : 0) - g.position.y) * e; } }
   for (const m of mates) if (m.tag) m.tag.visible = m.out && !m.lost && mode !== 'menu' && m !== net.seat;
   for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
   for (let i = 0; i < NP; i++) if (sp.a[i * 2] > 0) { sp.a[i * 2] -= dt * .95; sp.v[i * 3 + 1] -= 7 * dt; for (let k = 0; k < 3; k++) sp.p[i * 3 + k] += sp.v[i * 3 + k] * dt; } spG.attributes.position.needsUpdate = spG.attributes.a.needsUpdate = true;
@@ -144,7 +150,8 @@ function draw(dt) {
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
   net.draw(dt); renderer.render(scene, cam); drawLens(dt);
 }
-function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; $('pts').textContent = G.score.toLocaleString(); $('clock').textContent = mmss(G.time); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) if (m.out) { m.el.className = m.lost ? 'out gone' : 'out'; m.el.lastChild.textContent = m.lost ? `${m.name} drowned` : m.who ? `${m.name} out` : `${m.name} ${Math.max(0, Math.ceil(RESCUE - (m.t || 0)))}s`; } const m = $('dot'); if (m) { m.setAttribute('cy', G.s); m.setAttribute('cx', R.cx(G.s) * 3); } }
+function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; $('pts').textContent = G.score.toLocaleString(); $('clock').textContent = mmss(G.time); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
+  for (const m of mates) if (m.out) { m.el.className = m.lost ? 'out gone' : 'out'; m.el.lastChild.textContent = m.lost ? `${m.name} drowned` : m.who ? `${m.name} out` : `${m.name} ${Math.max(0, Math.ceil(RESCUE - (m.t || 0)))}s`; } const m = $('dot'); if (m) { m.setAttribute('cy', G.s); m.setAttribute('cx', R.cx(G.s) * 3); } }
 let last = 0, acc = 0, slow = 0, ratio = Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.5 : 1.75);
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (mode === 'paused' && !net.racing) return;
   if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); acc += dt; while (acc > 1 / 90) { step(1 / 90); acc -= 1 / 90; } } net.tick(); hud(dt); }
