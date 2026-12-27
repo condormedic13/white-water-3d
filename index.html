@@ -80,9 +80,10 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 @media(max-width:699px){#coach{top:12px;width:calc(100% - 28px);padding:9px 14px 11px}.lesson #map{display:none}.lesson #stats{top:216px}.lesson #pauseb{top:216px;left:auto;right:14px}}
 @media(max-height:480px){#coach{top:10px;width:42vw;min-width:0;padding:8px 14px}#coacht{font-size:21px}#coach p{font-size:15px;margin:3px 0 7px}#coachskip{margin-top:7px}}
 #craft{display:grid;grid-template-columns:auto auto;gap:8px;margin-top:16px;justify-content:start}#craft button{background:#0c3a3ab0;border:2px solid #ffffff38}#craft button[aria-checked=true]{background:#fff;color:#0b3030;border-color:#fff}
-.cano,.canoe .rafto,.canoe #menu dl:not(.cano),.canoe .crew,.canoe #friends-open,.canoe #learn{display:none!important}.canoe p.cano{display:block!important}.canoe:not(.touching) dl.keysonly,.canoe.touching dl.thumbsonly{display:grid!important}
+.cano,.canoe .rafto,.canoe #menu dl:not(.cano),.canoe .crew,.canoe #learn{display:none!important}.canoe p.cano{display:block!important}.canoe:not(.touching) dl.keysonly,.canoe.touching dl.thumbsonly{display:grid!important}
 #tilt{position:absolute;left:23%;top:46%;transform:translate(-50%,-50%);background:#0c3a3ad9;border-radius:14px;padding:8px 14px 10px;text-align:center;text-shadow:none;font-size:15px}#tilt svg{display:block;width:150px;height:134px;margin:0 auto 2px}
 .canoe #pauseb{top:92px}@media(max-width:600px){.canoe #sign{top:150px}#tilt{top:216px;left:12px;transform:none;padding:6px 8px 8px;width:132px;font-size:14px}#tilt svg{width:112px;height:100px}}@media(max-height:480px){#tilt{top:52%;left:24%;padding:6px 10px}#tilt svg{width:104px;height:92px}}
+.pick.three{grid-template-columns:repeat(3,1fr)}.pick.three button{padding-left:8px;padding-right:8px}
 </style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
 <canvas id="lens" aria-hidden="true"></canvas><div id="dunk"></div>
@@ -104,7 +105,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <h1>Wild Rivers</h1>
   <p class="rafto">Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
   <div id="craft" role="radiogroup" aria-label="Choose a boat"><button role="radio" id="craft-raft">Raft</button><button role="radio" id="craft-canoe">Canoe, for waterfalls</button></div>
-  <p class="cano">Just you, a canoe and some very long drops. Go over the edge straight, then tilt the nose down as you fall.</p>
+  <p class="cano">Just you, a canoe and some very long drops. Go over the edge straight, then tilt the nose down as you fall. Tall falls take you right under: paddle to float up sooner.</p>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
   <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">
@@ -140,7 +141,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <div id="froom" hidden>
     <div class="pair"><span>Room code<b id="fshow"></b></span><button class="alt" id="fcopy">Copy invite link</button></div>
     <ul id="fwho" aria-label="Players"></ul>
-    <div class="pick" role="radiogroup" aria-label="Rafts"><button role="radio" id="fsame">Same raft</button><button role="radio" id="fsep">Separate rafts</button></div>
+    <div class="pick three" role="radiogroup" aria-label="Boats"><button role="radio" id="fsame">Same raft</button><button role="radio" id="fsep">Separate rafts</button><button role="radio" id="fcanoe">Canoes</button></div>
     <p id="fhow"></p>
     <label for="friver">River</label><select id="friver"></select>
     <div class="row"><button class="go" id="fstart">Push off</button><button class="alt" id="fleave">Leave room</button></div>

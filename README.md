@@ -2,7 +2,7 @@
 
 A first-person whitewater rafting game that runs in the browser. Play it at https://white-water-3d.vercel.app
 
-Eighteen rafting rivers, a canoe mode with four waterfall rivers, keyboard and touch controls, and rooms for up to 4 players, in the same raft or separate rafts.
+Eighteen rafting rivers, a canoe mode with ten waterfall rivers, keyboard and touch controls, and rooms for up to 4 players, in the same raft, separate rafts or canoes.
 
 ## Run it on your computer
 

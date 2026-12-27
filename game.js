@@ -155,7 +155,7 @@ function draw(dt) {
     cam.rotation.set(-.13 + G.pitch * (canoe.on ? .85 : .6) + look.y + j(1) * .16 + w(2.6, 11) * .035, G.yaw + look.x + j(2) * .12 + w(1.9, 17) * .04, G.roll * .62 + over * (calm ? .15 : canoe.on ? .85 : .45) + j(5) * .12 + w(2.1, 23) * .06); } }
   for (const c of chunks) { const d = c.s - G.s; c.o.visible = d > -200 && d < 460; }
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
-  canoe.pose(mode === 'menu', e); canoe.gauge(); net.draw(dt); renderer.render(scene, cam); drawLens(dt);
+  canoe.pose(mode === 'menu', e); canoe.gauge(); canoe.sea(dt); net.draw(dt); renderer.render(scene, cam); drawLens(dt);
 }
 function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; $('pts').textContent = G.score.toLocaleString(); $('clock').textContent = mmss(G.time); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.background = m.who ? 'none' : ''; m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
   for (const m of mates) if (m.out) { m.el.className = m.lost ? 'out gone' : 'out'; m.el.lastChild.textContent = m.lost ? `${m.name} drowned` : m.who ? `${m.name} out` : `${m.name} ${Math.max(0, Math.ceil(RESCUE - (m.t || 0)))}s`; } const m = $('dot'); if (m) { m.setAttribute('cy', G.s); m.setAttribute('cx', R.cx(G.s) * 3); } }
@@ -163,7 +163,7 @@ let last = 0, acc = 0, slow = 0, ratio = Math.min(devicePixelRatio, matchMedia('
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (mode === 'paused' && !net.racing) return;
   if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); acc += dt; while (acc > 1 / 90) { step(1 / 90); acc -= 1 / 90; } } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
-  if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, Math.min(6, d.h) * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
+  if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, Math.min(6, d.h) * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); if (canoe.stats.wet) { au.hi.g.gain.value *= .8; au.low.g.gain.value += (.5 - au.low.g.gain.value) * .1; } else au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; if (!canoe.stats.wet) au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
   if (raw > .03 && raw < .2) slow++; else slow = Math.max(0, slow - .5); if (slow > 50 && ratio > .7) { ratio = Math.max(.7, ratio * .8); slow = 0; size(); }
   if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(dt); }
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); }
