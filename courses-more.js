@@ -1,5 +1,5 @@
 // More rivers, in the same format as courses.js. They go in before the last one, so the hardest river stays at the bottom of the menu.
-// Extra options: tree "cactus", leaf [two tree colours], aurora 1, rain 1.
+// Extra options: tree "cactus" or "amazon", leaf [two tree colours], aurora 1, rain 1.
 COURSES.splice(-1, 0,
   { id: 'blossom', name: 'Blossom Creek', grade: 'Class III, cherry trees', length: 1720, par: 420, seed: 101, shape: 'valley', bends: [26, 80, 8, 36], sway: 1.05, gate: 3.2, trees: 2.6, gold: .82, leaf: ['#f29bbb', '#fbd0de'], ridge: .2, snow: 0, fog: .0042,
     drops: [[620, 1.1], [655, 1.3], [1345, 2]], bags: [300, 540, 735, 990, 1220, 1440, 1560],
@@ -187,5 +187,21 @@ COURSES.splice(-1, 0,
       [1765, 28, 3, .1, .002, 8, 34, 0],
       [1935, 14, 6.2, .5, .015, 1.5, 60, 0, 'Last Breath', 'Class V. The second drop is bigger'],
       [2020, 22, 5.6, .6, .015, 5, 40, 1, 'Daylight', 'Class III'],
-      [9999, 32, 2.8, .08, .002, 9, 30, 0]] }
+      [9999, 32, 2.8, .08, .002, 9, 30, 0]] },
+
+  { id: 'amazon', name: 'Amazon Drift', grade: 'Class I, calm and wide', length: 1950, par: 560, seed: 211, shape: 'valley', bends: [52, 130, 14, 60], sway: 2, gate: 4, trees: 2.6, gold: .1, tree: 'amazon', ridge: .06, snow: 0, fog: .0046,
+    drops: [], bags: [420, 900, 1380, 1760],
+    look: { deep: '#4d4a28', shallow: '#a08e5a', over: .2, rock: ['#5a4c38', '#77664a', '#94835f'], soil: '#8a6a40', grass: '#4d8a2c', sky: '#4f9fd6', haze: '#e3ecd0', sun: [1.24, 1.12, .84], amb: [.46, .56, .48] },
+    reaches: [
+      [160, 70, 2.8, .04, .0015, 14, 7, 0],
+      [400, 60, 3.4, .12, .003, 12, 8, .5, 'Macaw Bend', 'Class I. Sit back and look around'],
+      [560, 96, 2.8, .04, .0015, 16, 7, 0],
+      [800, 66, 3.4, .13, .003, 12, 8, .8, 'Pink Dolphin Pool', 'Class I'],
+      [960, 110, 2.8, .04, .0015, 18, 6, 0],
+      [1220, 74, 3.5, .15, .0035, 12, 8, 1.2, 'Sleepy Caiman', 'Class I. Drift around the rocks'],
+      [1380, 120, 2.8, .04, .0015, 18, 6, 0],
+      [1600, 58, 3.6, .17, .004, 11, 9, .6, 'Monkey Whispers', 'Class I. Tiny ripples'],
+      [1720, 90, 2.8, .04, .0015, 16, 7, 0],
+      [1900, 64, 3.4, .13, .003, 12, 8, .6, 'Hammock Hour', 'Class I. Nearly home'],
+      [9999, 100, 2.8, .04, .0015, 18, 6, 0]] }
 );
