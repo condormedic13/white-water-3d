@@ -130,5 +130,12 @@ COURSES.push(...[
       [825, 21, 4.7, .26, .007, 5, 96, 0, "Deep Breath", '22 m'],
       [955, 36, 2.9, .06, .002, 9, 66, 0],
       [1053, 21, 4.7, .26, .007, 5, 109, 0, "World’s End", '35 m. Nose right down, and hold your breath'],
-      [9999, 44, 2.8, .05, .002, 12, 66, 0]] }
+      [9999, 44, 2.8, .05, .002, 12, 66, 0]] },
+
+  { id: 'hundred', canoe: 1, warn: 1, name: 'The Hundred', grade: 'A 100 m fall. Professionals only', length: 1000, par: 270, seed: 283, shape: 'gorge', bends: [16, 90, 6, 44], sway: .8, gate: 3, trees: 1.8, gold: .2, ridge: .2, snow: 0, fog: .0026,
+    drops: [[150, 12], [330, 20], [690, 100]], bags: [235, 440, 560, 860],
+    look: { deep: '#15505a', shallow: '#7cc4bd', over: .3, rock: ['#33343c', '#50525c', '#777a84'], soil: '#4c4a40', grass: '#4d6f3c', sky: '#3f7fb8', haze: '#cfdde2', sun: [1.18, 1.06, .92], amb: [.46, .54, .62] },
+    reaches: [
+      [115, 32, 2.9, .06, .002, 9, 70, 0], [185, 22, 4.7, .26, .007, 5, 84, 0, 'Last Chance', '12 m'], [290, 34, 2.9, .06, .002, 9, 74, 0], [368, 22, 4.8, .26, .007, 5, 92, 0, 'Point of No Return', '20 m'],
+      [500, 30, 4.8, .6, .012, 6, 90, 2, 'Nerves', 'Waves and rocks. Stay straight'], [640, 36, 2.9, .05, .001, 9, 110, 0], [760, 26, 5, .2, .004, 5, 165, 0, 'The Hundred', '100 m straight down'], [9999, 54, 2.8, .05, .002, 14, 130, 0]] }
 ].sort((a, b) => Math.max(...a.drops.map(d => d[1])) - Math.max(...b.drops.map(d => d[1])))); // smallest falls first

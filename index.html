@@ -83,6 +83,9 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 .cano,.canoe .rafto,.canoe #menu dl:not(.cano),.canoe .crew,.canoe #learn{display:none!important}.canoe p.cano{display:block!important}.canoe:not(.touching) dl.keysonly,.canoe.touching dl.thumbsonly{display:grid!important}
 #tilt{position:absolute;left:23%;top:46%;transform:translate(-50%,-50%);background:#0c3a3ad9;border-radius:14px;padding:8px 14px 10px;text-align:center;text-shadow:none;font-size:15px}#tilt svg{display:block;width:150px;height:134px;margin:0 auto 2px}
 .canoe #pauseb{top:92px}@media(max-width:600px){.canoe #sign{top:150px}#tilt{top:216px;left:12px;transform:none;padding:6px 8px 8px;width:132px;font-size:14px}#tilt svg{width:112px;height:100px}}@media(max-height:480px){#tilt{top:52%;left:24%;padding:6px 10px}#tilt svg{width:104px;height:92px}}
+.riskbox{background:#170303f0;border:3px solid #ff3a30;border-radius:14px;color:#ff4b40;padding:12px 18px;text-align:center;text-shadow:none;font-weight:700;line-height:1.2}.riskbox b,.riskbox span{display:block}.riskbox b{font-size:clamp(30px,6.4vw,60px);line-height:1.05}.riskbox span{font-size:clamp(18px,3vw,28px);margin-top:4px}.riskbox[hidden]{display:none}
+#riskm{display:none;margin-top:14px;max-width:640px}.risky #riskm{display:block}#riskm b{font-size:clamp(28px,4.4vw,42px)}#riskm span{font-size:19px}#risk{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 24px)}@media(max-height:480px){#risk{padding:8px 16px}#risk b{font-size:34px}#risk span{font-size:18px}}
+#rivers .danger:not([aria-checked=true]){border-color:#ff4b40}
 .pick.three{grid-template-columns:repeat(3,1fr)}.pick.three button{padding-left:8px;padding-right:8px}
 </style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
@@ -93,6 +96,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <div id="score"><span id="pts">0</span><small id="clock">0:00</small><small id="place"></small></div>
   <svg id="map" aria-hidden="true"></svg>
   <div id="sign"><b></b><span></span></div>
+  <div class="riskbox" id="risk" role="alert" hidden><b>DO NOT TRY THIS</b><span>This is for professionals.</span><span>Attempt at your own risk.</span></div>
   <div id="tilt" hidden><svg viewBox="-34 -26 98 88" aria-hidden="true"><path id="tiltz" fill="#4fc795" fill-opacity=".75"/><path id="tiltb" d="M-30 -7Q-24 5 0 5T44 5Q56 4 60 -7Q50 -3 44 -3H-14Q-22 -3 -30 -7Z" fill="#ffc81f"/></svg><span id="tiltk"></span></div>
   <div id="say" role="status"></div>
   <div id="coach" hidden><small id="coachn"></small><b id="coacht"></b><p id="coachd" aria-live="polite"></p><div class="bar"><i id="coachp"></i></div><button class="alt" id="coachskip">Skip lesson</button></div>
@@ -106,6 +110,7 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <p class="rafto">Ride the rapids, stay off the rocks and keep your crew of four in the boat. You always survive, but they can drown: if someone falls in, you have 30 seconds to reach them.</p>
   <div id="craft" role="radiogroup" aria-label="Choose a boat"><button role="radio" id="craft-raft">Raft</button><button role="radio" id="craft-canoe">Canoe, for waterfalls</button></div>
   <p class="cano">Just you, a canoe and some very long drops. Go over the edge straight, then tilt the nose down as you fall. Tall falls take you right under: paddle to float up sooner.</p>
+  <div class="riskbox" id="riskm"><b>DO NOT TRY THIS</b><span>This is for professionals.</span><span>Attempt at your own risk.</span></div>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
   <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">
