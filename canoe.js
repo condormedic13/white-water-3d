@@ -45,8 +45,8 @@ const canoe = (() => {
   function step(dt) {
     G.time += dt; time += dt; const [fx, fv] = R.flow(G.x, G.s), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
     const push = run && !hold ? (keys.fwd ? 1 : 0) - (keys.back ? .7 : 0) : 0, turn = run && !hold ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0, flying = C.fly, dv = C.dive;
-    G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn; G.side = turn || (Math.floor(G.stroke) % 2 ? -1 : 1);
-    const was = G.stroke; if (G.act) G.stroke += dt / .72; const pull = G.stroke % 1 < .5 ? 1.45 : .5; if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.13, 1700, .25); splash(G.x + rx * G.side * .9 + hx * .6, G.y + .1, G.s + rs * G.side * .9 + hs * .6, 6, 1.8, .05); }
+    G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn;
+    const was = G.stroke; if (G.act) G.stroke += dt / .72; G.side = turn || (Math.floor(G.stroke) % 2 ? -1 : 1); const pull = .975 + .6 * Math.sin(G.stroke % 1 * 2 * Math.PI); if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.13, 1700, .25); splash(G.x + rx * G.side * .9 + hx * .6, G.y + .1, G.s + rs * G.side * .9 + hs * .6, 6, 1.8, .05); }
     if (!flying) { const th = 2.5 * pull * (push || (turn ? .25 : 0)) * (G.air ? 1 : .65) * (dv ? .35 : 1); G.vx += (hx * th + (fx - G.vx) * .8) * dt; G.vs += (hs * th + (fv - G.vs) * .8) * dt; }
     G.om += (turn * (flying ? .7 : 3.1 * (pull * .5 + .5)) - G.om * (flying ? .6 : 2) - (flying ? 0 : .5 * Math.sin(G.yaw - fyaw)) + (flying ? 0 : (noise(G.s * .2, time * .5) - .5) * R.amp(G.x, G.s) * 1.8)) * dt;
     G.yaw += G.om * dt; G.x += G.vx * dt; G.s = Math.max(4, G.s + G.vs * dt); G.bump -= dt;
@@ -100,7 +100,7 @@ const canoe = (() => {
     // called by reset(): put the right boat on the water
     setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.visible = !on; $('airl').textContent = on ? 'Kayak' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
     pose(menu, e) { solo.visible = menu; if (menu) solo.arm.oar(...twin(1, 0, 0, false), e, SH); },
-    eye(v) { v.set(0, (cam.aspect < 1 ? 1.2 : 1.02) - (holding() ? .14 : 0), .62); },
+    eye(v) { v.set(0, (cam.aspect < 1 ? 1.2 : 1.02) - duck * .14, .62); },
     body() { return C.fly || C.dive && C.dive.u > .12 ? null : { x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2.2, w: .45 }; },
     summary() { return `${C.clean} perfect ${C.clean === 1 ? 'dive' : 'dives'} in ${C.falls} ${C.falls === 1 ? 'landing' : 'landings'}. Longest fall ${C.best.toFixed(1)} m${C.deepest ? `, deepest plunge ${C.deepest.toFixed(1)} m` : ''}.`; } };
 })();

@@ -5,7 +5,7 @@ const Water = (() => {
   const DX = .4, W = 112, H = 144, N = W * H, DT = 1 / 40, G = 9.8, DEPTH = .42, f32 = () => new Float32Array(N);
   let R = null, oi = 0, oj = 0, acc = 0, tick = 0;
   let eta = f32(), u = f32(), v = f32(), foam = f32(), e2 = f32(), u2 = f32(), v2 = f32(), f2 = f32();
-  const U = f32(), V = f32(), src = f32(), rough = f32(), wet = f32(), half = new Uint16Array(N * 2);
+  const U = f32(), V = f32(), src = f32(), rough = f32(), wet = f32(), half = new Uint16Array(N * 2), e0 = f32(), f0 = f32(), show = f32(); // e0, f0 = waves and foam one step ago; show = what is on screen
   // swirls: a tile of divergence-free noise that drifts through the rapids
   const T = 64, swX = new Float32Array(T * T), swS = new Float32Array(T * T);
   (() => { const p = new Float32Array(T * T); for (const [k, a] of [[8, 1], [16, .45]]) { const g = [...Array(k * k)].map(() => Math.random()); for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const x = i * k / T, y = j * k / T, a0 = x | 0, b0 = y | 0; let f = x - a0, h = y - b0; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); const q = (m, n) => g[(n % k) * k + m % k]; p[j * T + i] += a * ((q(a0, b0) * (1 - f) + q(a0 + 1, b0) * f) * (1 - h) + (q(a0, b0 + 1) * (1 - f) + q(a0 + 1, b0 + 1) * f) * h); } }
@@ -14,10 +14,10 @@ const Water = (() => {
   function fill(i0, i1, j0, j1) { // look up the riverbed facts for cells that just came into the grid
     for (let j = j0; j < j1; j++) { const s = (oj + j + .5) * DX, near = R.near(s); for (let i = i0; i < i1; i++) { const q = j * W + i, x = (oi + i + .5) * DX; let w = Math.abs(R.across(x, s)) < 1.03 ? 1 : 0;
       if (w) for (const r of near) if ((x - r.x) ** 2 + (s - r.s) ** 2 < r.r * r.r * .85) { w = 0; break; }
-      wet[q] = w; eta[q] = u[q] = v[q] = 0; if (!w) { U[q] = V[q] = src[q] = rough[q] = foam[q] = 0; continue; }
-      const f = R.flow(x, s); U[q] = f[0]; V[q] = f[1]; foam[q] = src[q] = R.foam(x, s); rough[q] = Math.max(0, R.amp(x, s) - .1); } } }
+      wet[q] = w; eta[q] = e0[q] = u[q] = v[q] = 0; if (!w) { U[q] = V[q] = src[q] = rough[q] = foam[q] = f0[q] = 0; continue; }
+      const f = R.flow(x, s); U[q] = f[0]; V[q] = f[1]; foam[q] = f0[q] = src[q] = R.foam(x, s); rough[q] = Math.max(0, R.amp(x, s) - .1); } } }
   function shift(di, dj) { oi += di; oj += dj; if (Math.abs(di) >= W || Math.abs(dj) >= H) return fill(0, W, 0, H);
-    for (const a of [eta, u, v, foam, U, V, src, rough, wet]) { const o = a.slice(); for (let j = 0; j < H; j++) { const k = j + dj; if (k < 0 || k >= H) continue; for (let i = Math.max(0, -di), e = Math.min(W, W - di); i < e; i++) a[j * W + i] = o[k * W + i + di]; } }
+    for (const a of [eta, u, v, foam, e0, f0, U, V, src, rough, wet]) { const o = a.slice(); for (let j = 0; j < H; j++) { const k = j + dj; if (k < 0 || k >= H) continue; for (let i = Math.max(0, -di), e = Math.min(W, W - di); i < e; i++) a[j * W + i] = o[k * W + i + di]; } }
     if (dj > 0) fill(0, W, H - dj, H); else if (dj < 0) fill(0, W, 0, -dj); const a = Math.max(0, -dj), b = H - Math.max(0, dj); if (di > 0) fill(W - di, W, a, b); else if (di < 0) fill(0, -di, a, b); }
 
   function carry(dt, foamToo, t) { // move everything along with the current
@@ -37,7 +37,7 @@ const Water = (() => {
       if (m > .7) foam[q] = Math.min(1.3, foam[q] + dt * w * (Math.max(0, Math.hypot(ru, rv) - .7) * 1.1 + Math.abs(slap) * .5)); } }
 
   function step(t, bodies) {
-    const foamToo = tick++ % 3 === 0; carry(DT, foamToo, t); for (const b of bodies) push(b, DT);
+    const foamToo = tick++ % 3 === 0; e0.set(eta); if (foamToo) f0.set(foam); carry(DT, foamToo, t); for (const b of bodies) push(b, DT);
     // unsteady water: rapids pulse and boil, so new waves keep coming off ledges and rocks
     for (let n = 0; n < 26; n++) { const i = 3 + Math.random() * (W - 6) | 0, j = 3 + Math.random() * (H - 6) | 0, q = j * W + i, p = rough[q] * .16 + Math.max(0, src[q] - .45) * .07; if (p < .012 || !wet[q]) continue; const a = p * (Math.random() * 2 - .9); eta[q] += a; eta[q + 1] += a * .6; eta[q - 1] += a * .6; eta[q + W] += a * .6; eta[q - W] += a * .6; }
     const gk = G * DT / DX, hk = DEPTH * DT / DX, dampU = 1 - .5 * DT, dampE = 1 - .32 * DT;
@@ -50,8 +50,9 @@ const Water = (() => {
   const api = { W, H, DX, half, box: [0, 0, 1 / (W * DX), 1 / (H * DX)], tex: null, cost: 0,
     update(river, dt, t, x, s, bodies) { const i = Math.round(x / DX - W / 2), j = Math.round(s / DX - H * .3); if (R !== river) { R = river; oi = i; oj = j; fill(0, W, 0, H); } else if (i !== oi || j !== oj) shift(i - oi, j - oj);
       acc = Math.min(acc + dt, DT * 3); while (acc >= DT) { step(t, bodies); acc -= DT; }
-      for (let q = 0; q < N; q++) { half[q * 2] = toHalf(eta[q]); half[q * 2 + 1] = toHalf(foam[q]); } api.box[0] = oi * DX; api.box[1] = oj * DX; if (api.tex) api.tex.needsUpdate = true; },
-    at(x, s) { if (!R) return 0; const a = x / DX - oi - .5, b = s / DX - oj - .5; if (!(a > 6 && b > 6 && a < W - 8 && b < H - 8)) return 0; const i = a | 0, j = b | 0, f = a - i, g = b - j, q = j * W + i; return (eta[q] * (1 - f) + eta[q + 1] * f) * (1 - g) + (eta[q + W] * (1 - f) + eta[q + W + 1] * f) * g; },
+      const k = acc / DT, kf = ((tick + 2) % 3 + k) / 3; // the steps are 25 ms apart (foam 75), so glide from one to the next
+      for (let q = 0; q < N; q++) { half[q * 2] = toHalf(show[q] = e0[q] + (eta[q] - e0[q]) * k); half[q * 2 + 1] = toHalf(f0[q] + (foam[q] - f0[q]) * kf); } api.box[0] = oi * DX; api.box[1] = oj * DX; if (api.tex) api.tex.needsUpdate = true; },
+    at(x, s) { if (!R) return 0; const a = x / DX - oi - .5, b = s / DX - oj - .5; if (!(a > 6 && b > 6 && a < W - 8 && b < H - 8)) return 0; const i = a | 0, j = b | 0, f = a - i, g = b - j, q = j * W + i; return (show[q] * (1 - f) + show[q + 1] * f) * (1 - g) + (show[q + W] * (1 - f) + show[q + W + 1] * f) * g; },
     poke(x, s, h, f, r = 1) { if (!R) return; const a = x / DX - oi - .5, b = s / DX - oj - .5, k = Math.ceil(r / DX); for (let j = Math.max(1, Math.round(b) - k); j <= Math.min(H - 2, Math.round(b) + k); j++) for (let i = Math.max(1, Math.round(a) - k); i <= Math.min(W - 2, Math.round(a) + k); i++) { const q = j * W + i, m = 1 - ((i - a) ** 2 + (j - b) ** 2) * DX * DX / (r * r); if (m > 0 && wet[q]) { eta[q] += h * m; foam[q] = Math.min(1.4, foam[q] + f * m); } } },
     // a random patch of breaking water in the grid, for spray
     breaking() { const q = (6 + Math.random() * (H - 12) | 0) * W + (6 + Math.random() * (W - 12) | 0); return wet[q] && src[q] > .75 && rough[q] > .12 ? [(oi + q % W + .5) * DX, (oj + (q / W | 0) + .5) * DX, rough[q]] : null; } };
