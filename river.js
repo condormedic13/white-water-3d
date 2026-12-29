@@ -1,4 +1,5 @@
-// A river from its course data (courses.js): water surface, flow, rocks, gates. No rendering here.
+// A river from its course data (courses.js): its bed, how much water comes down it, rocks, gates. No rendering here.
+// The water itself is worked out by water.js from the bed; base(), wave() and stream() below are only a stand-in for water too far away to simulate.
 // s = metres downstream; world z = -s; x is across.
 function makeRiver(def) {
   const { reaches } = def, FINISH = def.length, LEN = FINISH + 70, S0 = -200, S1 = LEN + 380;
@@ -9,6 +10,7 @@ function makeRiver(def) {
   const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g);
     return lerp(lerp(hash(i, j), hash(i + 1, j), f), lerp(hash(i, j + 1), hash(i + 1, j + 1), f), g); };
 
+  const BUMP = .62; // how tall the humps on the bed are, compared with the waves wanted
   const drops = def.drops.map(([s, h]) => ({ s, h, len: def.canoe ? 1.8 + h * .08 : 3 + h * .6 }));
   const N = S1 - S0 + 1, P = [];
   const at = s => reaches.find(r => s < r[0]) || reaches.at(-1);
@@ -18,8 +20,13 @@ function makeRiver(def) {
     P[k] = a;
   }
   const pick = (a, s) => { const f = clamp(s - S0, 0, N - 1.001), i = f | 0; return lerp(a[i], a[i + 1], f - i); };
-  const width = s => pick(P[1], s), speed = s => Math.max(2.9, pick(P[2], s)), bench = s => pick(P[5], s), wall = s => pick(P[6], s);
-  const E = new Float32Array(N); for (let i = 1; i < N; i++) E[i] = E[i - 1] - P[4][i];
+  const width = s => pick(P[1], s), speed = s => pick(VD, s), deepness = s => pick(DD, s), grip = s => pick(CF, s), bench = s => pick(P[5], s), wall = s => pick(P[6], s);
+  // The same amount of water, Q, passes every point each second: where the river is narrow or fast it has to be shallower or deeper to match.
+  // Speeding up costs height (v^2 / 2g), so the surface dips into each rapid; slowing down gives a little of it back. Bed friction is set so that slope and drag balance.
+  const E = new Float32Array(N), VD = new Float32Array(N), DD = new Float32Array(N), CF = new Float32Array(N); let Q = 0, qn = 0;
+  for (let i = 0; i < N; i++) if (P[3][i] > .15) { const v = Math.max(2.9, P[2][i]); Q += v * P[1][i] * v * v / 14.5; qn++; } Q = qn ? Q / qn : 60;
+  for (let i = 0; i < N; i++) { const v = Math.max(2.9, P[2][i]); DD[i] = clamp(Q / (v * P[1][i]), .85, 3.2); VD[i] = Q / (P[1][i] * DD[i]); }
+  for (let i = 1; i < N; i++) { const dk = (VD[i] ** 2 - VD[i - 1] ** 2) / 19.6; E[i] = E[i - 1] - P[4][i] - (dk > 0 ? dk : dk * .3); CF[i] = clamp(9.81 * Math.max(.0015, P[4][i] - (dk < 0 ? dk * .7 : 0)) * DD[i] / VD[i] ** 2 * (1 - .75 * smooth(.08, .4, P[3][i])), .0015, .06); } CF[0] = CF[1];
   const elev = s => { let e = pick(E, s); for (const d of drops) if (s > d.s) e -= d.h * smooth(d.s, d.s + d.len, s); return e; };
   const cx = s => { const k = smooth(-40, 160, s); const [a, p, b, q] = def.bends; return k * (a * 1.9 * Math.sin(s / p / 1.45) + b * .8 * Math.sin(s / q / 1.4 + 1)); }; // long sweeping bends
   const cdx = s => (cx(s + 1) - cx(s - 1)) / 2;
@@ -68,8 +75,21 @@ function makeRiver(def) {
   // the moving part: standing waves with sharp crests and flat troughs that surge in place, crossed by chop. The same formula is in the water shader (scene.js).
   const wave = (x, s, t) => { const p = phase(s), q = p + .9 * Math.sin(x * .31 + t * .33) + .55 * Math.sin(t * .6 - x * .17); return .5 * (Math.sin(q) - .28 * Math.cos(2 * q)) * (1 + .22 * Math.sin(t * .9 + p * .3)) + .27 * Math.sin(x * .9 + p * .73 + t * 1.7) + .18 * Math.sin(x * 1.3 - p * 2 + t * 2.3); };
   const depth = (x, s) => { const u = Math.min(1, Math.abs(across(x, s))), pool = 1 - Math.min(1, pick(P[3], s) / .6); return .05 + (.5 + Math.min(2.4, width(s) * .045)) * (.5 + .65 * pool) * (1 - u ** 2.4) * (.7 + .6 * noise(x * .12, s * .07)); };
-  const height = (x, s, t) => base(x, s) + amp(x, s) * wave(x, s, t);
-  const flow = (x, s) => { // [across, downstream] m/s
+  const still = (x, s, t) => base(x, s) + amp(x, s) * wave(x, s, t);
+  // the river bed: a channel with sloping sides, boulders, ledges, a pool dug out below each drop, and humps in the rapids that throw up the standing waves
+  const bed = (x, s) => { const w = width(s) / 2, e = elev(s), a = Math.abs(x - cx(s)), u = a / w; if (u >= 1) return e + (a - w) * .8 + .02;
+    const A = pick(P[3], s), v2 = speed(s) ** 2 / (9.81 * deepness(s)), gain = clamp(v2 / Math.max(.05, Math.abs(1 - v2)), .8, 2.6), m = 1 - u ** 4;
+    let z = e - 1.2 * deepness(s) * (1 - u ** 5) * (.88 + .24 * noise(x * .12, s * .07));
+    z += m * A * BUMP / gain * Math.sin(phase(s) + .9 * Math.sin(x * .31) + 2 * noise(x * .08 + 3, s * .05)) * (.55 + .9 * noise(x * .1 + 9, s * .06)) + m * A * .5 * (noise(x * .45, s * .4) - .5);
+    ledge(x, s, (l, k, q) => { z += k * l.h * (1.5 * Math.exp(-q * q / 2.2) - .9 * Math.exp(-((q - 2.6) ** 2) / 3)); });
+    for (const d of drops) { const q = s - d.s - d.len, dig = Math.min(2.2, .35 + d.h * .3); if (q > -1 && q < 16) z -= m * dig * smooth(-1, 1.5, q) * (1 - smooth(5, 15, q)); }
+    z = Math.max(z, e - .75 * (w - a) - .12);
+    for (const r of near(s)) { const k = ((x - r.x) ** 2 + (s - r.s) ** 2) / (r.r * r.r); if (k < 1.3) z = Math.max(z, e - .5 + (r.h + .9) * (1.15 - k) * 1.1); }
+    return z; };
+  // where the live water is, ask it; elsewhere use the stand-in
+  const height = (x, s, t) => { const h = Water.top(self_, x, s); return h === null ? still(x, s, t) : h; };
+  const flow = (x, s) => Water.current(self_, x, s) || stream(x, s);
+  const stream = (x, s) => { // [across, downstream] m/s
     const u = Math.min(1, Math.abs(across(x, s))); let v = speed(s) * (1 - .62 * u ** 3), side; v *= 1 - clamp(bend(s) * (x - cx(s)) * 1.2, -.18, .18); side = cdx(s) * v; const v0 = v;
     for (const d of drops) if (s > d.s - 2 && s < d.s + d.len + 3) v *= 1.35;
     for (const r of near(s)) { const dx = x - r.x, d = s - r.s, w = Math.max(0, 1 - Math.abs(dx) / (r.r + 2.2));
@@ -101,5 +121,5 @@ function makeRiver(def) {
   for (const b of bags) for (const r of rocks) if (Math.hypot(r.x - b.x, r.s - b.s) < r.r + 1.5) b.s = r.s - r.r - 4;
   const rapids = []; prev = 0; for (const r of reaches) { if (r[8]) rapids.push({ from: prev, to: r[0], name: r[8], cls: r[9] }); prev = r[0]; }
   let wMin = 99, wMax = 0; for (let s = 0; s < FINISH; s += 5) { wMin = Math.min(wMin, width(s)); wMax = Math.max(wMax, width(s)); }
-  return { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, gates, bags, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, phase, wk, depth, height, flow, foam, land };
+  const self_ = { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, Q, gates, bags, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, phase, wk, depth, height, flow, stream, still, bed, deepness, grip, foam, land }; return self_;
 }

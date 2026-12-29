@@ -20,9 +20,9 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 |---|---|
 | `index.html` | The page, menus and styles |
 | `courses.js`, `courses-more.js`, `falls.js` | The rivers (`falls.js` has the kayak ones): length, width, rapids, drops and colors |
-| `river.js` | Turns a river's data into water, currents and rocks |
+| `river.js` | Turns course data into a riverbed, a flow rate and rocks |
 | `scene.js` | Graphics: water, scenery, raft, crew and spray |
-| `water.js` | The live water around the raft: waves, wakes and drifting foam |
+| `water.js` | The live water: a shallow-water simulation of the river around you |
 | `coach.js` | The first-time lesson |
 | `nature.js` | Grass and pebbles placed on the graphics card (procedural instancing) |
 | `post.js` | Planar reflections, volumetric fog, motion blur and colour grading |

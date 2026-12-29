@@ -30,7 +30,7 @@ function shock(v, side) { // how hard the crew is thrown; about 1 loses someone,
   G.shake = Math.min(1.4, G.shake + v); wetLens(v); burst(Math.min(1, .25 + v * .5), 900, .5 + v * .4);
   if (v > 1.35 && Math.random() < .2 + (v - 1.35) * 1.3 && !G.flip && !G.swim && !G.cap) capsize(side);
   else if (v > (G.air ? .9 : .4) && G.tossT <= 0) { const inn = mates.filter(m => !m.out).sort((a, b) => a.stam - b.stam); toss(inn.find(m => m.side === side) || inn[0]); } }
-function drift(m, dt, vx, vs) { const [fx, fv] = R.flow(m.x, m.s); m.x += (fx + vx) * dt; m.s += (fv * .92 + vs) * dt; const w = R.width(m.s) / 2 - 1, c = R.cx(m.s); m.x = clamp(m.x, c - w, c + w); for (const r of R.near(m.s)) { const dx = m.x - r.x, ds = m.s - r.s, k = Math.hypot(dx, ds) || .1; if (k < r.r + .4) { m.x = r.x + dx / k * (r.r + .4); m.s = r.s + ds / k * (r.r + .4); } } }
+function drift(m, dt, vx, vs) { const [fx, fv] = R.flow(m.x, m.s); m.x += (fx + vx) * dt; m.s += (fv + vs) * dt; const w = R.width(m.s) / 2 - 1, c = R.cx(m.s); m.x = clamp(m.x, c - w, c + w); for (const r of R.near(m.s)) { const dx = m.x - r.x, ds = m.s - r.s, k = Math.hypot(dx, ds) || .1; if (k < r.r + .4) { m.x = r.x + dx / k * (r.r + .4); m.s = r.s + ds / k * (r.r + .4); } } }
 // stamina, for the computer crew only (real players never tire): paddling flat out empties a crewmate in about 40 seconds, resting fills them in about 15.
 // Tired arms pull less; a worn-out crewmate stops paddling until they have some breath back
 const FIT = [1, .85, 1.12, .94], effort = m => m.out || m.spent ? 0 : .5 + .5 * Math.min(1, m.stam / .45);
@@ -39,10 +39,14 @@ function tire(dt) { G.restT -= dt; mates.forEach((m, i) => { if (m.who) { m.stam
   if (!m.stam && !m.spent) { m.spent = true; if (!m.out && G.restT <= 0 && sayT <= 0) { G.restT = 12; say(`${m.name} is worn out. Stop paddling to rest your crew`, true); } } else if (m.spent && m.stam > .35) m.spent = false; }); }
 const holding = () => keys.hold && !G.flip, playing = () => mode === 'run' || mode === 'paused'; // steps only run while paused if friends are playing
 
+// the current under a boat, averaged over its hull, and how hard it twists it round
+function afloat(l, w) { const hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), a = R.flow(G.x + hx * l, G.s + hs * l), b = R.flow(G.x - hx * l, G.s - hs * l), c = R.flow(G.x + hs * w, G.s - hx * w), d = R.flow(G.x - hs * w, G.s + hx * w); return [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, clamp(-((a[0] - b[0]) * hs - (a[1] - b[1]) * hx) / (2 * l), -1.6, 1.6)]; }
+// a boat slides down the slope of the water it sits on: it surfs, and gets held back climbing out of a hole
+function slide(f, r, l, w, hx, hs, dt) { const k = 9.81 * .45 * dt, a = clamp(f / l, -.45, .45) * k, b = clamp(r / w, -.45, .45) * k; G.vx -= hx * a + hs * b; G.vs -= hs * a - hx * b; }
 function step(dt) {
   if (canoe.on) return canoe.step(dt);
-  G.time += dt; time += dt; G.tossT -= dt;
-  const [fx, fv] = R.flow(G.x, G.s), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx;
+  G.time += dt; time += dt; G.tossT -= dt; Water.run(R, dt, G.s); G.wet = true;
+  const fl = G.flow = afloat(1.5, .8), [fx, fv, spin] = fl, fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx;
   // paddling
   // everyone aboard paddles: 1 left, 2 right, 4 forward, 8 back, 16 hold on
   const list = G.flip || G.cap || G.swim && !net.crew ? [] : net.inputs(), n = mates.reduce((a, m) => a + effort(m), 0), share = 2 / (1 + list.length); let held = 0, push = 0, turn = 0; G.act = G.fwd = false;
@@ -52,7 +56,7 @@ function step(dt) {
   if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.16, 1500, .3); const q = G.side; splash(G.x + rx * q * 1.4 + hx * .6, G.y + .1, G.s + rs * q * 1.4 + hs * .6, 7, 2, .06); }
   const pw = (1.15 + .3 * n) * pull, thrust = pw * push * share * (G.air ? 1 : .7);
   G.vx += (hx * thrust + (fx - G.vx) * .85) * dt; G.vs += (hs * thrust + (fv - G.vs) * .85) * dt;
-  G.om += (G.turn * (1.35 + .15 * n) * (pull * .5 + .5) - G.om * 1.7 - .4 * Math.sin(G.yaw - fyaw) + (noise(G.s * .2, time * .5) - .5) * R.amp(G.x, G.s) * 1.6) * dt;
+  G.om += (G.turn * (1.35 + .15 * n) * (pull * .5 + .5) - G.om * 1.7 - .4 * Math.sin(G.yaw - fyaw) + spin * 1.3) * dt; // the current pulls harder on one end than the other, at an eddy line for instance
   G.yaw += G.om * dt; G.x += G.vx * dt; G.s += G.vs * dt; G.bump -= dt;
   // rocks and banks: three circles along the raft. Pinned on a rock for 5 seconds, it slides over
   G.free = Math.max(0, G.free - dt); if (Math.abs(G.s - G.pinS) > 1.5 || G.time - G.touch > 1) { G.pinS = G.s; G.pinT = G.time; } else if (G.time - G.pinT > 5) { G.free = 1.6; G.pinT = G.time; say('Slid off the rock'); }
@@ -62,10 +66,10 @@ function step(dt) {
     const u = px - R.cx(ps), lim = R.width(ps) / 2 - .8; if (Math.abs(u) > lim) { const q = -Math.sign(u), k = R.cdx(ps), m = Math.hypot(1, k); hit(o, q / m, -q * k / m, Math.abs(u) - lim, true); } }
   G.s = Math.max(4, G.s);
   // ride the surface
-  const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.7, 0), b = H(-1.7, 0), c = H(0, .85), d = H(0, -.85), live = clamp((Water.at(G.x + hx * 2.9, G.s + hs * 2.9) + Water.at(G.x - hx * 2.9, G.s - hs * 2.9)) * .3, -.12, .12), mean = (a + b + c + d) / 4;
+  const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.7, 0), b = H(-1.7, 0), c = H(0, .85), d = H(0, -.85), mean = (a + b + c + d) / 4;
   // some steep waves are too quick to climb: the bow goes in and the crest breaks over the raft
   const bow = H(2.7, 0) - mean; G.hitT -= dt; if (bow > .42 && G.bow <= .42 && G.hitT <= 0 && G.vs > 3 && Math.random() < .5) { G.punch = 1; G.hitT = 3.5; } G.bow = bow;
-  const pw0 = G.punch; G.punch = Math.max(0, G.punch - dt / .8); const dip = Math.sin(Math.PI * G.punch), ty = mean + live - .26 * dip;
+  const pw0 = G.punch; G.punch = Math.max(0, G.punch - dt / .8); const dip = Math.sin(Math.PI * G.punch), ty = mean - .26 * dip; slide(a - b, c - d, 3.4, 1.7, hx, hs, dt);
   if (pw0 > .62 && G.punch <= .62) { G.vs *= .8; G.vx *= .85; G.shake = Math.min(1.4, G.shake + .55); wetLens(1.1); burst(.75, 1100, .9); tone(55, .3, .35, 'sine');
     splash(G.x + hx * 2, G.y + 1, G.s + hs * 2, 150, 6, .24, 2.4); splash(G.x + hx * .9, G.y + 1.1, G.s + hs * .9, 60, 4, .16, 1.8); }
   G.vy += -9.8 * dt; if (G.y < ty + .05) G.vy += ((ty - G.y) * 95 + 9.8 - (G.vy - (ty - (G.ty ?? ty)) / dt) * 9) * dt; G.ty = ty; G.y += G.vy * dt; G.y = clamp(G.y, ty - .35, ty + 2);
@@ -137,17 +141,17 @@ function swimView(w, act, dt) { const y = R.height(w.x, w.s, time), want = Math.
 function draw(dt) {
   U.t.value = time; weather(dt);
   if (dt > 0) { const bodies = canoe.on ? [canoe.body()].filter(Boolean) : [{ x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2, w: 1.05 }]; for (const m of [...mates.filter(m => m.out && !m.lost), G.swim]) if (m) { bodies.push({ x: m.x, s: m.s, yaw: 0, vx: (m.x - (m.px ?? m.x)) / dt, vs: (m.s - (m.ps ?? m.s)) / dt, vy: Math.sin(time * 7) * .6, l: .45, w: .45 }); m.px = m.x; m.ps = m.s; }
-    net.bodies?.(bodies); Water.update(R, dt, time, G.x, G.s, bodies);
+    net.bodies?.(bodies); Water.bodies = bodies; if (!G.wet) Water.run(R, dt, G.s); G.wet = false; Water.paint();
     for (let k = 0; k < 5; k++) { const b = Water.breaking(); if (b && Math.random() < .5 + b[2]) splash(b[0], R.height(b[0], b[1], time) + .1, b[1], 2 + b[2] * 3 | 0, 1.2 + b[2] * 1.8, .04 + b[2] * .03, .9); } } // spray off breaking water
   const st = (net.crew ? G.hold : holding()) ? 2 : G.act ? G.dir : 0, e = 1 - Math.exp(-dt * 13);
   const over = smooth(0, 1, G.cap) * (G.up ? 1 : 1 - .3 * G.right) * Math.PI * (G.flipSide || 1);
   raft.position.set(G.x, G.y + .4 * Math.abs(over) / Math.PI, -G.s); raft.rotation.set(G.pitch, G.yaw, G.roll + over);
   const own = net.stateOf(null, 0) ?? st; canoe.on ? me.oar(...twin(G.side || 1, G.stroke % 1, own, true, !!G.turn), e, MYSH) : me.pose(...paddle(me, G.side || 1, G.stroke % 1, own, true), e, MYSH); if (helm.visible) helm.arm.pose(...paddle(helm, G.side || 1, G.stroke % 1, own, false), e, SH);
-  for (const m of mates) { const g = m.g; if (m.out) { g.position.set(m.x, R.height(m.x, m.s, time) + Water.at(m.x, m.s) - .42, -m.s); g.rotation.set(-.25, m.side + Math.sin(time) * .4, Math.sin(time * 2.3) * .15); const w = Math.sin(time * 7 + m.side) * .18; g.arm.pose(V(-.3, .95 + w, -.15), V(.5, .95 - w, -.2), e, SH); if (m.tagged !== m.name) { if (m.tag) scene.remove(m.tag); m.tag = nameTag(m.name, '#ff8a6d'); m.tagged = m.name; scene.add(m.tag); } m.tag.position.set(m.x, g.position.y + 1.75, -m.s); }
+  for (const m of mates) { const g = m.g; if (m.out) { g.position.set(m.x, R.height(m.x, m.s, time) - .42, -m.s); g.rotation.set(-.25, m.side + Math.sin(time) * .4, Math.sin(time * 2.3) * .15); const w = Math.sin(time * 7 + m.side) * .18; g.arm.pose(V(-.3, .95 + w, -.15), V(.5, .95 - w, -.2), e, SH); if (m.tagged !== m.name) { if (m.tag) scene.remove(m.tag); m.tag = nameTag(m.name, '#ff8a6d'); m.tagged = m.name; scene.add(m.tag); } m.tag.position.set(m.x, g.position.y + 1.75, -m.s); }
     else { let s = net.stateOf(m, m.side) ?? (st === 1 && G.turn && !G.fwd ? (G.side === m.side ? 1 : -1) : st); if (m.spent && s !== 2) s = 0; g.arm.pose(...paddle(g, m.side, (G.stroke + 1 - m.ph) % 1, s, false), e, SH); const lean = s === 2 ? -.75 : s ? -.18 - .16 * Math.cos((G.stroke % 1) * 6.28) : m.spent ? -.42 + .05 * Math.sin(time * 5) : -.06; g.body.rotation.x += (lean - g.body.rotation.x) * e; g.arm.rotation.x = g.body.rotation.x * .5; g.position.y += (g.home.y - (s === 2 ? .16 : 0) - g.position.y) * e; } }
   mates.forEach((m, i) => { const t = time * .35 + i * 7.3, glance = (noise(t, i + 3) - .5) * 1.5; m.g.look(m.out ? .25 : -m.g.body.rotation.x * .75 + (m.spent ? .45 : 0) + (noise(t, i + 9) - .5) * .25, m.out ? 0 : glance * (st === 2 ? .3 : 1)); });
   for (const m of mates) if (m.tag) m.tag.visible = m.out && !m.lost && mode !== 'menu' && m !== net.seat;
-  for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time) + Water.at(b.x, b.s); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
+  for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
   for (let i = 0; i < NP; i++) if (sp.a[i * 2] > 0) { sp.a[i * 2] -= dt * .95; sp.v[i * 3 + 1] -= 7 * dt; for (let k = 0; k < 3; k++) sp.p[i * 3 + k] += sp.v[i * 3 + k] * dt; } spG.attributes.position.needsUpdate = spG.attributes.a.needsUpdate = true;
   duck += ((holding() ? 1 : 0) - duck) * (1 - Math.exp(-dt * 11)); const lk = 1 - Math.exp(-dt * (locked() ? 40 : 14)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake, j = k => (noise(time * 22, k) - .5) * q;
   const wet0 = net.seat ? net.seat.out && !net.seat.lost && net.seat : G.swim, inWater = mode !== 'menu' && wet0 && G.flip < 1.5 ? wet0 : null; crawl.visible = !!inWater; if (!inWater) swimYaw = null;

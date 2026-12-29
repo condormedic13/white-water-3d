@@ -26,7 +26,7 @@ const canoe = (() => {
   const bub = new THREE.Points(bubG, shader(`attribute vec2 a;varying float al;void main(){vec4 q=viewMatrix*vec4(position,1.);al=clamp(a.x*2.,0.,1.)*smoothstep(.25,.7,-q.z)*exp(q.z*.16);gl_Position=projectionMatrix*q;gl_PointSize=min(a.y*620./max(-q.z,.3),46.);}`, `varying float al;void main(){vec2 p=gl_PointCoord-.5;float r=length(p)*2.;if(r>1.)discard;float rim=smoothstep(.55,.92,r)*(1.-smoothstep(.92,1.,r)),hi=smoothstep(.3,.0,length(p-vec2(-.17,-.17))*2.);gl_FragColor=vec4((shallow*.4+.6)*(amb+sunC*.4),al*(.12+.6*rim+.75*hi));`, { transparent: true, depthWrite: false })); bub.frustumCulled = false; bub.renderOrder = 20; under.add(bub); let bi = 0;
   const bubble = (n, spread) => { while (n--) { const i = bi = (bi + 1) % NB, f = Math.random() * 4.6 - 2.3; bp.set([G.x - Math.sin(G.yaw) * f + (Math.random() - .5) * spread, G.y - .2 + Math.random() * .7, -(G.s + Math.cos(G.yaw) * f) + (Math.random() - .5) * spread], i * 3); ba[i * 2] = .6 + Math.random() * 1.3; ba[i * 2 + 1] = .008 + .04 * Math.random() ** 3; } };
   function sea(dt) { // runs after the camera is placed
-    const top = on && mode !== 'menu' ? R.height(cam.position.x, -cam.position.z, time) + Water.at(cam.position.x, -cam.position.z) : -1e9, is = cam.position.y < top - .04; if (is !== !!C.wet) { C.wet = is; if (!is) { wetLens(1.3); drips.forEach(d => d.life += .4); } } under.visible = is; if (!is) return;
+    const top = on && mode !== 'menu' ? R.height(cam.position.x, -cam.position.z, time) : -1e9, is = cam.position.y < top - .04; if (is !== !!C.wet) { C.wet = is; if (!is) { wetLens(1.3); drips.forEach(d => d.life += .4); } } under.visible = is; if (!is) return;
     for (const m of under.children) if (m !== bub) m.position.copy(cam.position); roof.position.y = Math.max(cam.position.y + .12, top); if (Math.random() < dt * 40) bubble(1, 1.1);
     for (let i = 0; i < NB; i++) if (ba[i * 2] > 0) { ba[i * 2] -= dt * .6; const k = i * 3, up = .9 + ba[i * 2 + 1] * 38; bp[k] += Math.sin(time * 5 + i) * .25 * dt; bp[k + 1] += up * dt; bp[k + 2] += (Math.cos(time * 4 + i) * .25 - G.vs) * dt; if (bp[k + 1] > top) ba[i * 2] = 0; } bubG.attributes.position.needsUpdate = bubG.attributes.a.needsUpdate = true; }
 
@@ -43,12 +43,12 @@ const canoe = (() => {
     else { const flat = -G.pitch < ideal(h); hurt((err < .8 ? 5 : 10) + fall * (err < .8 ? .8 : 1.5)); if (err >= .8 || Math.random() < (hold ? .2 : .45) + (G.air ? 0 : .3)) tip(Math.sin(G.yaw) > 0 ? 1 : -1); else { say(cross > .75 ? `Sideways landing, ${m}` : flat ? `Too flat, ${m}. Tilt further down` : `Too steep, ${m}. Ease off sooner`, true); sayT = 3.5; } } }
 
   function step(dt) {
-    G.time += dt; time += dt; const [fx, fv] = R.flow(G.x, G.s), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
+    G.time += dt; time += dt; Water.run(R, dt, G.s); G.wet = true; const [fx, fv, spin] = afloat(1.5, .35), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
     const push = run && !hold ? (keys.fwd ? 1 : 0) - (keys.back ? .7 : 0) : 0, turn = run && !hold ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0, flying = C.fly, dv = C.dive;
     G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn;
     const was = G.stroke; if (G.act) G.stroke += dt / .72; G.side = turn || (Math.floor(G.stroke) % 2 ? -1 : 1); const pull = .975 + .6 * Math.sin(G.stroke % 1 * 2 * Math.PI); if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.13, 1700, .25); splash(G.x + rx * G.side * .9 + hx * .6, G.y + .1, G.s + rs * G.side * .9 + hs * .6, 6, 1.8, .05); }
     if (!flying) { const th = 2.5 * pull * (push || (turn ? .25 : 0)) * (G.air ? 1 : .65) * (dv ? .35 : 1); G.vx += (hx * th + (fx - G.vx) * .8) * dt; G.vs += (hs * th + (fv - G.vs) * .8) * dt; }
-    G.om += (turn * (flying ? .7 : 3.1 * (pull * .5 + .5)) - G.om * (flying ? .6 : 2) - (flying ? 0 : .5 * Math.sin(G.yaw - fyaw)) + (flying ? 0 : (noise(G.s * .2, time * .5) - .5) * R.amp(G.x, G.s) * 1.8)) * dt;
+    G.om += (turn * (flying ? .7 : 3.1 * (pull * .5 + .5)) - G.om * (flying ? .6 : 2) - (flying ? 0 : .5 * Math.sin(G.yaw - fyaw)) + (flying ? 0 : spin * 1.2)) * dt;
     G.yaw += G.om * dt; G.x += G.vx * dt; G.s = Math.max(4, G.s + G.vs * dt); G.bump -= dt;
 
     // rocks and banks
@@ -59,7 +59,7 @@ const canoe = (() => {
     for (const o of [1.6, -1.6]) { const px = G.x + hx * o, ps = G.s + hs * o, u = px - R.cx(ps), lim = R.width(ps) / 2 - .5; if (Math.abs(u) > lim) { const q = -Math.sign(u), k = R.cdx(ps), m = Math.hypot(1, k); hit(o, q / m, -q * k / m, Math.abs(u) - lim, true); } }
 
     // the water under the boat, or the air
-    const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.6, 0), b = H(-1.6, 0), mid = H(0, 0), c = H(0, .45), d = H(0, -.45), ty = (a + b + 2 * mid) / 4, slope = (ty - (G.ty ?? ty)) / dt; G.ty = ty;
+    const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.6, 0), b = H(-1.6, 0), mid = H(0, 0), c = H(0, .45), d = H(0, -.45), ty = (a + b + 2 * mid) / 4, slope = (ty - (G.ty ?? ty)) / dt; G.ty = ty; if (!flying && !dv) slide(a - b, c - d, 3.2, .9, hx, hs, dt);
     G.vy -= 9.8 * dt; const deep = ty - G.y; if (dv) { // under water: down fast, then up faster and faster until it pops out. Paddling forward gets you up sooner
       dv.u = Math.min(1, dv.u + dt / dv.T * (push > 0 && dv.u > .28 ? 1.45 : 1)); const k = dv.u < .28 ? Math.sin(dv.u / .28 * Math.PI / 2) : 1 - ((dv.u - .28) / .72) ** 2, y = dv.d * k; G.vy = 0; G.y += (ty - y - G.y) * Math.min(1, dt * 14);
       if (!dv.bow && dv.u > .5 && y < Math.sin(G.pitch) * 2.3) { dv.bow = true; splash(G.x + hx * 2, ty + .3, G.s + hs * 2, 60, 4.5, .15, 1.3); burst(.5, 1500, .5); }
