@@ -157,7 +157,7 @@ function draw(dt) {
     cam.rotation.set(-.13 + G.pitch * (canoe.on ? .85 : .6) + look.y + j(1) * .16 + w(2.6, 11) * .035, G.yaw + look.x + j(2) * .12 + w(1.9, 17) * .04, G.roll * .62 + over * (calm ? .15 : canoe.on ? .85 : .45) + j(5) * .12 + w(2.1, 23) * .06); } }
   for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < 460 + i % 11 * 5; if (c.near) c.o.geometry = d > -95 && d < 45 ? c.near : c.far; }
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
-  canoe.pose(mode === 'menu', e); canoe.gauge(); canoe.sea(dt); net.draw(dt); renderer.render(scene, cam); drawLens(dt);
+  canoe.pose(mode === 'menu', e); canoe.gauge(); canoe.sea(dt); net.draw(dt); Nature.follow(-cam.position.z); Post.render(dt); drawLens(dt);
 }
 const put = (el, v) => { if (el.shown !== v) { el.shown = v; el.textContent = v; } };
 function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; put($('pts'), G.score.toLocaleString()); put($('clock'), mmss(G.time)); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.background = m.who ? 'none' : ''; m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
@@ -169,14 +169,15 @@ function even(raw) { if (raw > .12 || raw <= 0) { owed = 0; return clamp(raw, 0,
 // picture sharpness: when frames run late, try up to three cheaper settings; if none helps, the pixels were not the problem, so go back
 const tune = { level: 0, wait: 0, t: 0, n: 0, base: 0, done: false }, LEVELS = [1, .82, .66, .52];
 function quality(raw) { if (tune.done || raw > .25 || document.hidden || (tune.wait -= raw) > 0) return; tune.t += raw; tune.n++; if (tune.t < 1.5) return; const avg = tune.t / tune.n; tune.t = tune.n = 0; if (avg < 1 / 50) return; if (!tune.level) tune.base = avg;
-  if (tune.level < 3) tune.level++; else { tune.done = true; if (avg > tune.base * .88) tune.level = 0; } ratio = Math.max(Math.min(BEST, .6), BEST * LEVELS[tune.level]); size(); tune.wait = .4; }
+  if (tune.level < 3) tune.level++; else { tune.done = true; if (avg > tune.base * .88) tune.level = 0; } ratio = Math.max(Math.min(BEST, .6), BEST * LEVELS[tune.level]); size(); Post.level(tune.level + BASE); tune.wait = .4; }
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.max(.001, even(raw)); last = now; if (mode === 'paused' && !net.racing) return;
   if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); const n = Math.max(1, Math.ceil(dt * 90 - .01)); for (let i = 0; i < n; i++) step(dt / n); } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
   if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, Math.min(6, d.h) * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); if (canoe.stats.wet) { au.hi.g.gain.value *= .8; au.low.g.gain.value += (.5 - au.low.g.gain.value) * .1; } else au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; if (!canoe.stats.wet) au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
   quality(raw);
   if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(dt); }
-function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); }
+const BASE = matchMedia('(pointer:coarse)').matches ? 1 : 0; Post.level(BASE); // phones start one step down
+function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); Post.size(); }
 addEventListener('resize', size);
 
 /* ---------- menus and input ---------- */
