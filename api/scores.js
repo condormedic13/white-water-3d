@@ -16,14 +16,15 @@ function cleanName(v) {
   return { name: n };
 }
 
-// An Upstash Redis database, reached over the web. Connecting one to the project in Vercel sets these two values.
-const env = process.env, URL_ = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, KEY = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-async function redis(...cmd) {
-  const r = await fetch(URL_, { method: 'POST', headers: { Authorization: `Bearer ${KEY}` }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(6000) }), d = await r.json();
-  if (!r.ok || d.error) throw new Error('database: ' + (d.error || r.status)); return d.result; }
-const SWAP = "if (redis.call('GET',KEYS[1]) or '')==ARGV[1] then redis.call('SET',KEYS[1],ARGV[2]) return 1 end return 0"; // write only if nothing has changed since it was read
-const key = river => 'wild-rivers:scores:' + river;
-const db = { on: () => !!(URL_ && KEY), get: river => redis('GET', key(river)), swap: async (river, was, now) => await redis('EVAL', SWAP, 1, key(river), was, now) === 1 };
+// A Neon Postgres database: table scores (river, list), one row per river. DATABASE_URL is a secret setting of the project in Vercel.
+const on = () => !!process.env.DATABASE_URL; let sql;
+const query = (text, values) => (sql ||= require('@neondatabase/serverless').neon(process.env.DATABASE_URL)).query(text, values, { fetchOptions: { signal: AbortSignal.timeout(8000) } });
+const makeDb = q => ({ on,
+  get: async river => (await q('select list from scores where river = $1', [river]))[0]?.list || '',
+  // write only if nothing has changed since it was read
+  swap: async (river, was, now) => (await (was ? q('update scores set list = $3 where river = $1 and list = $2 returning river', [river, was, now])
+    : q('insert into scores (river, list) values ($1, $2) on conflict (river) do nothing returning river', [river, now]))).length === 1 });
+const db = makeDb(query);
 const read = async (river, store) => { const was = await store.get(river) || ''; return { was, list: was ? JSON.parse(was) : [] }; };
 
 const show = (list, who) => list.map(e => ({ name: e.n, score: e.s, time: e.t, ...(who && e.w === who ? { you: true } : {}) }));
@@ -68,4 +69,4 @@ async function handle(req, res, store = db) {
   }
 }
 module.exports = (req, res) => handle(req, res);
-Object.assign(module.exports, { handle, cleanName });
+Object.assign(module.exports, { handle, cleanName, makeDb });

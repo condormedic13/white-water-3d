@@ -46,4 +46,8 @@ Some wide rivers split around a rocky island: the wide side is safe, the narrow 
 
 ## Leaderboard
 
-`tops.js` is the screen, `api/scores.js` the server (a Vercel function) and `api/_rivers.json` the limits that reject impossible scores. It needs an Upstash Redis database connected to the Vercel project; until there is one, the Leaderboard button stays hidden.
+`tops.js` is the screen, `api/scores.js` the server (a Vercel function) and `api/_rivers.json` the limits that reject impossible scores. Scores are kept in a Neon Postgres database, set by `DATABASE_URL` in the Vercel project. Without it the Leaderboard button stays hidden.
+
+```sql
+create table scores (river text primary key, list text not null);
+```
