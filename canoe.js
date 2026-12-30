@@ -54,7 +54,7 @@ const canoe = (() => {
 
   function step(dt) {
     G.time += dt; time += dt; Water.run(R, dt, G.s); G.wet = true; const [fx, fv, spin] = afloat(1.5, .35), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
-    const push = run && !hold ? (keys.fwd ? 1 : 0) - (keys.back ? .7 : 0) : 0, turn = run && !hold ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0, flying = C.fly, dv = C.dive;
+    const push = run && !hold ? (keys.fwd ? 1 : 0) - (keys.back ? .7 : 0) : 0, turn = run && !hold ? ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * (keys.amt || 1) : 0, flying = C.fly, dv = C.dive;
     G.act = !flying && !!(push || turn); G.fwd = push > 0; G.dir = push < 0 ? -1 : 1; G.turn = turn;
     const was = G.stroke; if (G.act) G.stroke += dt / .72; G.side = turn || (Math.floor(G.stroke) % 2 ? -1 : 1); const pull = .975 + .6 * Math.sin(G.stroke % 1 * 2 * Math.PI); if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.13, 1700, .25); splash(G.x + rx * G.side * .9 + hx * .6, G.y + .1, G.s + rs * G.side * .9 + hs * .6, 6, 1.8, .05); }
     if (!flying) { const th = 2.5 * pull * (push || (turn ? .25 : 0)) * (G.air ? 1 : .65) * (dv ? .35 : 1); G.vx += (hx * th + (fx - G.vx) * .8) * dt; G.vs += (hs * th + (fv - G.vs) * .8) * dt; }
@@ -102,7 +102,7 @@ const canoe = (() => {
   // the red warning: one second, just before the big fall
   function risk() { const q = R.def.warn && R.drops.at(-1); if (on && q && mode === 'run' && !C.warned && G.s > q.s - 12 && G.s < q.s + 2) C.warned = G.time; $('risk').hidden = !(on && mode === 'run' && C.warned && G.time - C.warned < 1); }
   function gauge() { risk(); const el = $('tilt'), up = on && C.fly && C.h > 1.8 && mode === 'run'; el.hidden = !up; if (!up) return; const i = ideal(C.h), p = (a, r) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
-    if (C.drawn !== C.h) { C.drawn = C.h; $('tiltz').setAttribute('d', `M0 0L${p(i - .22, 58)}A58 58 0 0 1 ${p(i + .22, 58)}Z`); $('tiltk').textContent = touch() ? 'Paddle: nose down. Back: nose up' : 'W: nose down. S: nose up'; }
+    if (C.drawn !== C.h) { C.drawn = C.h; $('tiltz').setAttribute('d', `M0 0L${p(i - .22, 58)}A58 58 0 0 1 ${p(i + .22, 58)}Z`); $('tiltk').textContent = touch() ? 'Paddle: nose down. Back: nose up' : `${Controls.main('fwd')}: nose down. ${Controls.main('back')}: nose up`; }
     $('tiltb').setAttribute('transform', `rotate(${(-G.pitch * 57.3).toFixed(1)})`); $('tiltb').setAttribute('fill', Math.abs(-G.pitch - i) < .22 ? '#8fe0c4' : '#ffc81f'); }
 
   return { hull, solo, get on() { return on; }, tint(c) { hull.children[0].material.color.set(c || '#d63a26'); }, get fly() { return !!C.fly; }, get dive() { return !!C.dive || C.hop > 0; }, step, gauge, sea, get stats() { return C; },

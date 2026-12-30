@@ -1,13 +1,4 @@
-// How it plays: sound, physics, camera, menus and controls. The scenery is in scene.js.
-/* ---------- sound ---------- */
-let au = null, muted = false; try { muted = localStorage.getItem('rivers.mute') === '1'; } catch { }
-function audio() { if (au) { au.c.resume(); return; } const C = self.AudioContext || self.webkitAudioContext; if (!C) return; const c = new C(), out = c.createGain(); out.gain.value = muted ? 0 : .8; out.connect(c.destination);
-  const buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const loop = (type, f, r) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; s.playbackRate.value = r; b.type = type; b.frequency.value = f; g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(); return { b, g }; };
-  au = { c, out, buf, low: loop('lowpass', 260, .6), hi: loop('bandpass', 1300, 1) }; }
-function burst(vol, f, dur) { if (!au) return; const s = au.c.createBufferSource(), b = au.c.createBiquadFilter(), g = au.c.createGain(), t = au.c.currentTime; s.buffer = au.buf; b.type = 'lowpass'; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * .25, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(b).connect(g).connect(au.out); s.start(t, Math.random() * 2); s.stop(t + dur); }
-function tone(f, dur, vol = .16, type = 'triangle', at = 0) { if (!au) return; const o = au.c.createOscillator(), g = au.c.createGain(), t = au.c.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(au.out); o.start(t); o.stop(t + dur); }
-
+// How it plays: physics, camera, menus and controls. The scenery is in scene.js.
 /* ---------- game state ---------- */
 const keys = {}, G = {}; let mode = 'menu', time = 0, look = { x: 0, y: 0, tx: 0, ty: 0 }, best = {};
 try { best = JSON.parse(localStorage.getItem('rivers.best2')) || {}; } catch { }
@@ -51,6 +42,7 @@ function step(dt) {
   // everyone aboard paddles: 1 left, 2 right, 4 forward, 8 back, 16 hold on
   const list = G.flip || G.cap || G.swim && !net.crew ? [] : net.inputs(), n = mates.reduce((a, m) => a + effort(m), 0), share = 2 / (1 + list.length); let held = 0, push = 0, turn = 0; G.act = G.fwd = false;
   for (const b of list) { if (b & 16) { held++; continue; } const t = (b & 1) - (b >> 1 & 1); push += b & 4 ? 1 : b & 8 ? -.8 : t ? .4 : 0; turn += t; if (b & 15) G.act = true; if (b & 4) G.fwd = true; }
+  if (list.length === 1) turn *= keys.amt || 1; // sticks and thumbs can turn gently
   const hold = G.hold = held > 0 && held * 2 >= list.length; const was = G.stroke; if (G.act) G.stroke += dt / .82; const ph = G.stroke % 1, pull = .975 + .6 * Math.sin(ph * 2 * Math.PI);
   tire(dt); if (turn) G.side = turn > 0 ? 1 : -1; G.dir = push < 0 ? -1 : 1; G.turn = clamp(turn * share, -1.3, 1.3);
   if (G.act && Math.floor(was) !== Math.floor(G.stroke)) { burst(.16, 1500, .3); const q = G.side; splash(G.x + rx * q * 1.4 + hx * .6, G.y + .1, G.s + rs * q * 1.4 + hs * .6, 7, 2, .06); }
@@ -87,7 +79,7 @@ function step(dt) {
   if (G.swim) { const w = G.swim; w.t += dt; const dx = G.x - w.x, ds = G.s - w.s, d = Math.hypot(dx, ds) || .1, run = mode === 'run' && !G.flip, a = Math.atan2(-dx, ds) + look.tx, f = run ? (keys.fwd ? 1.7 : keys.back ? -.9 : 0) : 0, l = run ? ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 1.2 : 0, tow = d < 2 ? 0 : w.t > 20 ? 5 : w.t > 10 ? 1.6 : .3;
     drift(w, dt, -Math.sin(a) * f + Math.cos(a) * l + dx / d * tow, Math.cos(a) * f + Math.sin(a) * l + ds / d * tow); w.act = f > 0; const gap = Math.hypot(w.x - G.x, w.s - G.s) || .1; if (gap < 1.7) { w.x = G.x + (w.x - G.x) / gap * 1.7; w.s = G.s + (w.s - G.s) / gap * 1.7; } const A = R.amp(w.x, w.s);
     if (w.t > .9 && !w.told && !G.flip) { w.told = true; say('You are in the water. Swim to the raft!', true); sayT = 3.5; } if (A > .2 && Math.random() < A * dt * 1.6) wetLens(.3 + A * .4);
-    if (G.cap && !G.up && d < 3 && w.t > 1.5 && (sayT < .3 || !w.near)) { w.near = true; say(document.body.classList.contains('touching') ? 'Keep pressing Hold on to flip the raft over' : 'Hold Space to flip the raft over', true); }
+    if (G.cap && !G.up && d < 3 && w.t > 1.5 && (sayT < .3 || !w.near)) { w.near = true; say(document.body.classList.contains('touching') ? 'Keep pressing Hold on to flip the raft over' : `Hold ${Controls.main('hold')} to flip the raft over`, true); }
     if (!G.cap && w.t > 1.5 && d < 3) { G.swim = null; look.tx = 0; wetLens(.5); say(mates.some(m => m.out) ? 'You are in. Go get your crew!' : 'Back in the boat'); tone(440, .15); tone(660, .25, .16, 'triangle', .1); } }
   // the raft stays upside down until someone beside it heaves it over
   if (G.flip) G.cap = Math.min(1, G.cap + dt / .9);
@@ -151,7 +143,7 @@ function draw(dt) {
   mates.forEach((m, i) => { const t = time * .35 + i * 7.3, glance = (noise(t, i + 3) - .5) * 1.5; m.g.look(m.out ? .25 : -m.g.body.rotation.x * .75 + (m.spent ? .45 : 0) + (noise(t, i + 9) - .5) * .25, m.out ? 0 : glance * (st === 2 ? .3 : 1)); });
   for (const m of mates) if (m.tag) m.tag.visible = m.out && !m.lost && mode !== 'menu' && m !== net.seat;
   for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
-  duck += ((holding() ? 1 : 0) - duck) * (1 - Math.exp(-dt * 11)); const lk = 1 - Math.exp(-dt * (locked() ? 40 : 14)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake, j = k => (noise(time * 22, k) - .5) * q;
+  duck += ((holding() ? 1 : 0) - duck) * (1 - Math.exp(-dt * 11)); const lk = 1 - Math.exp(-dt * (locked() ? 40 : 14)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake * opts.shake, j = k => (noise(time * 22, k) - .5) * q;
   const wet0 = net.seat ? net.seat.out && !net.seat.lost && net.seat : G.swim, inWater = mode !== 'menu' && wet0 && G.flip < 1.5 ? wet0 : null; crawl.visible = !!inWater; if (!inWater) swimYaw = null;
   me.visible = mode !== 'menu' && !net.seat && !inWater; net.helm();
   if (mode === 'menu') { const a = time * .05, w = innerWidth > 700; if (w) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .3, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.position.set(G.x + 3.9 + Math.sin(a) * .5, G.y + 2.6, -G.s + 5.6); cam.up.set(0, 1, 0); cam.lookAt(G.x + (w ? -2.6 : .5), G.y + (w ? .6 : 0), -G.s - 5); }
@@ -175,10 +167,10 @@ function quality(raw) { if (tune.done || raw > .25 || document.hidden || (tune.w
 // frame rate readout: F on a keyboard, or #fps at the end of the address
 const meter = { on: location.hash === '#fps', t: 0, n: 0, el: $('fps') }; addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && e.target.tagName !== 'INPUT') { meter.on = !meter.on; meter.el.hidden = !meter.on; } });
 function count(raw) { if (!meter.on) return; meter.t += raw; if (++meter.n && meter.t > .5) { meter.el.hidden = false; meter.el.textContent = `${Math.round(meter.n / meter.t)} fps`; meter.t = meter.n = 0; } }
-function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000,  dt = Math.max(.001, even(raw)); last = now; if (mode === 'paused' && !net.racing) return;
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000,  dt = Math.max(.001, even(raw)); last = now; Controls.frame(dt); if (mode === 'paused' && !net.racing) return;
   if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); const n = Math.max(1, Math.ceil(dt * 90 - .01)); for (let i = 0; i < n; i++) step(dt / n); } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
-  if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, Math.min(6, d.h) * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); if (canoe.stats.wet) { au.hi.g.gain.value *= .8; au.low.g.gain.value += (.5 - au.low.g.gain.value) * .1; } else au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; if (!canoe.stats.wet) au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
+  Sound.frame(dt);
   quality(raw); count(raw);
   if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(dt); }
 const BASE = matchMedia('(pointer:coarse)').matches ? 1 : 0; Post.level(BASE); // phones start one step down
@@ -194,7 +186,7 @@ function choose(r, then) { $('start').disabled = true; $('start').textContent = 
 $('rivers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || $('start').disabled) return; const r = rivers[+b.dataset.i]; for (const x of $('rivers').children) x.setAttribute('aria-checked', x === b); if (r !== R) choose(r); });
 for (const b of $('craft').children) b.onclick = () => { const c = b.id === 'craft-canoe'; if ($('start').disabled || c === canoe.on) return; const k = c ? 'rivers.canoe' : 'rivers.raft'; let id = null; try { id = localStorage.getItem(k); } catch { } const list = rivers.filter(r => !!r.def.canoe === c); paintCraft(c); choose(list.find(r => r.def.id === id) || list[0]); };
 function paintCraft(c) { $('craft-raft').setAttribute('aria-checked', !c); $('craft-canoe').setAttribute('aria-checked', c); }
-const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
+const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready', 'settings']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
 // mouse lock: held while a run is on; losing it (Esc) pauses. Without it, the pointer's place on screen steers the view.
 const locked = () => document.pointerLockElement === $('view'), unlock = () => { if (locked()) document.exitPointerLock(); };
 let pausedAt = 0;
@@ -207,18 +199,17 @@ function pause(on) { if (on && mode === 'run') { mode = 'paused'; pausedAt = per
 $('start').onclick = () => coach.taught || canoe.on ? begin() : coach.start(); $('restart').onclick = () => coach.on ? coach.start() : begin(); $('again').onclick = () => net.racing ? net.lobby() : begin(); $('resume').onclick = () => pause(false); $('pauseb').onclick = () => pause(true);
 for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { if (net.racing) return net.lobby(); if (coach.on) return coach.leave(); mode = 'menu'; reset(); cards(); show('menu'); $('hud').hidden = true; audio(); };
 const mutes = document.querySelectorAll('[data-mute]'), paintMute = () => mutes.forEach(b => b.textContent = muted ? 'Sound off' : 'Sound on'); paintMute();
-mutes.forEach(b => b.onclick = () => { muted = !muted; paintMute(); if (au) au.out.gain.value = muted ? 0 : .8; try { localStorage.setItem('rivers.mute', muted ? '1' : '0'); } catch { } });
+mutes.forEach(b => b.onclick = () => { muted = !muted; paintMute(); Sound.volumes(); try { localStorage.setItem('rivers.mute', muted ? '1' : '0'); } catch { } });
 const KEY = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hold', ShiftLeft: 'hold' };
-addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat && (mode === 'run' || performance.now() - pausedAt > 400)) pause(mode === 'run'); return; } const k = KEY[e.code]; if (k && mode === 'run') { keys[k] = true; e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat && (mode === 'run' || performance.now() - pausedAt > 400)) pause(mode === 'run'); return; } const k = KEY[e.code]; if (k === 'left' || k === 'right') keys.amt = 1; if (k && mode === 'run') { keys[k] = true; e.preventDefault(); } });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) keys[k] = false; });
 addEventListener('blur', () => pause(true)); document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touching');
-for (const b of document.querySelectorAll('#touch button')) { const k = b.dataset.k, up = () => { keys[k] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[k] = true; b.classList.add('on'); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); }
 let drag = null; const cv = $('view');
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touching'); });
 cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') lock(); else { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } });
-addEventListener('pointermove', e => { if (mode !== 'run') return; if (e.pointerType === 'touch') { if (drag && e.target === cv) { look.tx = clamp((e.clientX - drag.x) / innerWidth * 3, -1.5, 1.5); look.ty = clamp((e.clientY - drag.y) / innerHeight * 1.2, -.5, .5); } return; }
-  if (locked()) { look.tx = clamp(look.tx - e.movementX * .0024, -2.4, 2.4); look.ty = clamp(look.ty - e.movementY * .0024, -.9, .8); return; }
+addEventListener('pointermove', e => { if (mode !== 'run') return; if (e.pointerType === 'touch') { if (drag && e.target === cv) { look.tx = clamp((e.clientX - drag.x) / innerWidth * 3 * opts.mouse, -1.5, 1.5); look.ty = clamp((e.clientY - drag.y) / innerHeight * 1.2 * opts.mouse * (opts.invert ? -1 : 1), -.5, .5); } return; }
+  if (locked()) { look.tx = clamp(look.tx - e.movementX * .0024 * opts.mouse, -2.4, 2.4); look.ty = clamp(look.ty - e.movementY * .0024 * opts.mouse * (opts.invert ? -1 : 1), -.9, .8); return; }
   const u = e.clientX / innerWidth * 2 - 1, v = e.clientY / innerHeight * 2 - 1; look.tx = -u * Math.abs(u) * 1.35; look.ty = -v * Math.abs(v) * .5; });
 const drop = () => { if (locked()) return; drag = null; look.tx = look.ty = 0; }; cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop); document.documentElement.addEventListener('mouseleave', drop);
 

@@ -87,7 +87,8 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 .warnin{grid-column:1/-1;background:#170303;border-radius:9px;color:#ff4b40;font-style:normal;font-weight:700;font-size:17px;line-height:1.25;text-align:center;padding:9px 12px 10px;margin:7px 0 6px}.warnin strong{display:block;font-size:clamp(28px,4.4vw,38px);line-height:1.05}#risk{position:absolute;z-index:3;pointer-events:none;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px)}@media(max-height:480px){#risk{padding:8px 16px}#risk b{font-size:34px}#risk span{font-size:18px}}
 #rivers .danger{grid-column:1/-1;border-color:#ff4b40}
 .pick.three{grid-template-columns:repeat(3,1fr)}.pick.three button{padding-left:8px;padding-right:8px}
-#fps{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:30;padding:2px 8px;background:#04181ccc;color:#fff;font:600 13px/1.4 ui-monospace,monospace;border-radius:4px;pointer-events:none}#fps[hidden]{display:none}</style></head><body>
+#fps{position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));z-index:30;padding:2px 8px;background:#04181ccc;color:#fff;font:600 13px/1.4 ui-monospace,monospace;border-radius:4px;pointer-events:none}#fps[hidden]{display:none}#setform{width:100%}#setform h3{font-size:21px;font-weight:800;margin:20px 0 4px}.set{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:46px;font-weight:400;border-bottom:1px solid #ffffff2b}.set input[type=range]{width:52%;height:30px;accent-color:var(--sun)}.set input[type=checkbox]{width:26px;height:26px;accent-color:var(--sun)}.set select{font:inherit;color:#0b3030;background:#fff;border:0;border-radius:9px;min-height:38px;padding:4px 10px}.set button{min-width:96px;min-height:38px;padding:5px 12px;background:#ffffff24}.touching #binds{display:none}#settings,#paused{background:linear-gradient(90deg,#072a2bf7,#072a2be0 45%,#072a2b30 85%)}:is(input,select):focus-visible{outline:3px solid #fff;outline-offset:2px}#touch>div{pointer-events:auto;touch-action:none}#touch button{pointer-events:none}
+</style></head><body>
 <canvas id="view" aria-label="First-person view from the raft"></canvas>
 <canvas id="lens" aria-hidden="true"></canvas><div id="dunk"></div><output id="fps" hidden></output>
 <div id="hud" hidden>
@@ -111,17 +112,17 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <div id="craft" role="radiogroup" aria-label="Choose a boat"><button role="radio" id="craft-raft">Raft</button><button role="radio" id="craft-canoe">Kayak, for waterfalls</button></div>
   <p class="cano">Just you, a kayak and some very long drops. Go over the edge straight, then tilt the nose down as you fall. Tall falls take you right under: paddle to float up sooner.</p>
   <div id="rivers" role="radiogroup" aria-label="Choose a river"></div>
-  <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-mute>Sound on</button></div>
+  <div class="row"><button class="go" id="start" disabled>Loading river</button><button class="alt" id="friends-open">Play with friends</button><button class="alt" id="learn">How to play</button><button class="alt" data-settings>Settings</button><button class="alt" data-mute>Sound on</button></div>
   <dl class="keys">
-    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Paddle forward, back-paddle. Your crew tires, so ease off to let them rest</dd>
-    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
-    <dt><kbd>Space</kbd></dt><dd>Hold on. Do it at big drops and waves, nose first, or you can flip. If you do, swim to the raft and hold it to turn the raft over</dd>
-    <dt><kbd>Mouse</kbd></dt><dd>Look around. <kbd>Esc</kbd> pauses and frees it</dd>
+    <dt><kbd data-key="fwd">W</kbd><kbd data-key="back">S</kbd></dt><dd>Paddle forward, back-paddle. Your crew tires, so ease off to let them rest</dd>
+    <dt><kbd data-key="left">A</kbd><kbd data-key="right">D</kbd></dt><dd>Turn left, turn right</dd>
+    <dt><kbd data-key="hold">Space</kbd></dt><dd>Hold on. Do it at big drops and waves, nose first, or you can flip. If you do, swim to the raft and hold it to turn the raft over</dd>
+    <dt><kbd>Mouse</kbd></dt><dd>Look around. <kbd>Esc</kbd> pauses and frees it. <kbd>M</kbd> mutes. Game controllers work too</dd>
   </dl>
   <dl class="cano keysonly">
-    <dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Paddle forward, back-paddle. In the air: tilt the nose down, up</dd>
-    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Turn left, turn right</dd>
-    <dt><kbd>Space</kbd></dt><dd>Brace for a landing. If you tip over, hold it to roll back up</dd>
+    <dt><kbd data-key="fwd">W</kbd><kbd data-key="back">S</kbd></dt><dd>Paddle forward, back-paddle. In the air: tilt the nose down, up</dd>
+    <dt><kbd data-key="left">A</kbd><kbd data-key="right">D</kbd></dt><dd>Turn left, turn right</dd>
+    <dt><kbd data-key="hold">Space</kbd></dt><dd>Brace for a landing. If you tip over, hold it to roll back up</dd>
   </dl>
   <dl class="cano thumbsonly">
     <dt><kbd>Paddle</kbd><kbd>Back</kbd></dt><dd>Paddle forward, slow down. In the air: tilt the nose down, up</dd>
@@ -154,7 +155,8 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
   <div class="row"><button class="alt" id="fback">Back</button></div>
 </section>
 <section class="screen" id="ready" hidden><h2>Ready to raft</h2><p>Rocks let air out of your raft, and orange dry bags put some back. Keep your crew aboard and rested, and hold on at the drops.</p><div class="row"><button class="go" id="readygo">Push off</button><button class="alt" id="readymenu">Choose a river</button></div></section>
-<section class="screen" id="paused" hidden><h2>Eddied out</h2><p id="pausedp">The river will wait.</p><div class="row"><button class="go" id="resume">Keep going</button><button class="alt" id="restart">Start over</button><button class="alt" data-menu>Change river</button><button class="alt" data-mute>Sound on</button></div></section>
+<section class="screen" id="paused" hidden><h2>Eddied out</h2><p id="pausedp">The river will wait.</p><div class="row"><button class="go" id="resume">Keep going</button><button class="alt" id="restart">Start over</button><button class="alt" data-menu>Change river</button><button class="alt" data-settings>Settings</button><button class="alt" data-mute>Sound on</button></div></section>
+<section class="screen" id="settings" hidden><h2>Settings</h2><div id="setform"></div><div class="row"><button class="go" id="setback">Done</button><button class="alt" id="setreset">Reset all</button></div></section>
 <section class="screen" id="end" hidden><h2 id="endt"></h2><p id="endp"></p><table id="tally"></table><ol id="board"></ol><div class="row"><button class="go" id="again">Run it again</button><button class="alt" data-menu>Change river</button></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -170,7 +172,9 @@ dl.thumbs,.touching dl.keys{display:none}.touching dl.thumbs{display:grid}
 <script src="nature.js"></script>
 <script src="drift.js"></script>
 <script src="post.js"></script>
+<script src="sound.js"></script>
 <script src="game.js"></script>
+<script src="controls.js"></script>
 <script src="canoe.js"></script>
 <script src="coach.js"></script>
 <script src="net.js"></script>
