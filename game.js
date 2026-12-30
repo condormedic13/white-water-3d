@@ -110,7 +110,7 @@ function finish(ok) { if (!playing()) return; if (coach.on) return coach.done();
   const rows = [[canoe.on ? 'Falls and river points' : `River points (${G.cleared} of ${R.rapids.length} rapids)`, G.score]]; if (ok) rows.push(...canoe.on ? [] : [['Crew aboard', crew * 150]], [canoe.on ? 'Kayak condition' : 'Raft air left', Math.round(G.air) * 5], ['Time bonus', Math.max(0, Math.round((R.def.par - G.time) * 8))]);
   const total = rows.reduce((a, r) => a + r[1], 0), rec = total > (best[R.def.id] || 0); if (rec) { best[R.def.id] = total; try { localStorage.setItem('rivers.best2', JSON.stringify(best)); } catch { } }
   rows.push([rec ? 'New best' : `Total (best ${best[R.def.id].toLocaleString()})`, total]); $('tally').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1].toLocaleString()}</td></tr>`).join('');
-  if (ok) [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, .15, 'triangle', i * .13)); net.total = total; net.finished(ok); Stars.finish(ok); Ghost.finish(ok); Replay.offer(); cards(); $('again').focus({ preventScroll: true }); $('end').scrollTop = 0; }
+  if (ok) [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, .15, 'triangle', i * .13)); net.total = total; net.finished(ok); Stars.finish(ok); Tops.finish(ok, total, G.time); Ghost.finish(ok); Replay.offer(); cards(); $('again').focus({ preventScroll: true }); $('end').scrollTop = 0; }
 
 /* ---------- drawing a frame ---------- */
 const strokeT = V(0, 0, 0), strokeB = V(0, 0, 0);
@@ -191,7 +191,7 @@ function choose(r, then) { $('start').disabled = true; $('start').textContent = 
 $('rivers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || $('start').disabled) return; const r = rivers[+b.dataset.i]; for (const x of $('rivers').children) x.setAttribute('aria-checked', x === b); if (r !== R) choose(r); });
 for (const b of $('craft').children) b.onclick = () => { const c = b.id === 'craft-canoe'; if ($('start').disabled || c === canoe.on) return; const k = c ? 'rivers.canoe' : 'rivers.raft'; let id = null; try { id = localStorage.getItem(k); } catch { } const list = rivers.filter(r => !!r.def.canoe === c); paintCraft(c); choose(list.find(r => r.def.id === id) || list[0]); };
 function paintCraft(c) { $('craft-raft').setAttribute('aria-checked', !c); $('craft-canoe').setAttribute('aria-checked', c); }
-const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready', 'settings', 'gear']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
+const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready', 'settings', 'gear', 'tops']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
 // mouse lock: held while a run is on; losing it (Esc) pauses. Without it, the pointer's place on screen steers the view.
 const locked = () => document.pointerLockElement === $('view'), unlock = () => { if (locked()) document.exitPointerLock(); };
 let pausedAt = 0;

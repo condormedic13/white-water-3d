@@ -43,3 +43,7 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 W / S paddle, A / D turn, Space holds on (in the kayak it braces, and rolls you back up), W / S tilt the kayak in the air, the mouse looks around, Esc pauses. Phones show buttons.
 
 Some wide rivers split around a rocky island: the wide side is safe, the narrow side is a shortcut worth 300 points and a repair kit. `preview.jpg` is the picture shown when someone shares the link.
+
+## Leaderboard
+
+`tops.js` is the screen, `api/scores.js` the server (a Vercel function) and `api/_rivers.json` the limits that reject impossible scores. It needs an Upstash Redis database connected to the Vercel project; until there is one, the Leaderboard button stays hidden.
