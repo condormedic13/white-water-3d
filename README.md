@@ -31,6 +31,8 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 | `rocks.js` | Boulder shapes and the stone texture |
 | `people.js` | The people: faces, hair, helmets, vests |
 | `canoe.js` | Kayak mode: the boat, free fall, landings and rolling |
+| `progress.js` | Stars, gear, the ghost of your best run, and replays |
+| `fauna.js` | Birds, fish, deer, bears, bighorn sheep and crocodiles |
 | `sound.js` | All sound and music, made in the browser: river, waterfalls, animals, crew calls and a band that follows the action |
 | `controls.js` | Settings screen, key changes, game controllers, touch pads and vibration |
 | `game.js` | Physics, sound, camera, controls and scoring |

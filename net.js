@@ -76,6 +76,7 @@ const net = { on: false, crew: false, guest: false, racing: false, seat: null, t
   // the host notes what was said, splashed and heard, so guests get it too
   const rec = (k, f) => (...a) => { if (net.crew && net.racing && !net.guest && !mute && events.length < 80) events.push([k, a.map(r3)]); return f(...a); };
   say = rec('say', say); sign = rec('sign', sign); splash = rec('splash', splash); wetLens = rec('wetLens', wetLens); burst = rec('burst', burst); tone = rec('tone', tone);
+  net.quietly = f => { const m = mute; mute = true; f(); mute = m; };
   net.follow = dt => { time += dt; if (!snap) return; const age = Math.min(.5, (now() - snap.at) / 1000), g = snap.g, k = 1 - Math.exp(-dt * 13), off = snap.T + age - time; time += Math.abs(off) > 1 ? off : off * Math.min(1, dt * 4);
     G.x += G.vx * dt; G.s += G.vs * dt; const want = { ...g, x: g.x + g.vx * age, s: g.s + g.vs * age, stroke: g.stroke + (g.act ? age / .82 : 0) }; for (const q in snap.r) want[q] += snap.r[q] * Math.min(age, .12); for (const q of EASE) G[q] += (want[q] - G[q]) * k;
     for (const m of mates) if (m.out && m.tx) { m.x += (m.tx[0] - m.x) * k; m.s += (m.tx[1] - m.s) * k; }

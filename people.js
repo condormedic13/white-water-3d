@@ -94,6 +94,6 @@ function person(helmet, pfd, sleeve, side, who = 'helm', sticker = '#f1ead8', sh
   body.add(new THREE.Mesh(People.bodyGeo(pfd, sleeve, w, who === 'solo' ? [] : legsGeo(side, shorts), shorts), cloth));
   const h = People.head(w), head = new THREE.Mesh(h.geo, SKIN), helm_ = new THREE.Mesh(People.helmetGeo(helmet, sticker), gloss), lids = new THREE.Mesh(h.lids, SKIN); head.position.set(0, .69, -.008); lids.position.set(0, h.ey, h.ez); helm_.position.copy(head.position);
   for (const m of [head, helm_]) { m.rotation.order = 'YXZ'; body.add(m); } head.add(lids);
-  const arm = rig(sleeve, .05, w.skin); shadowy(body); g.add(body, arm); g.body = body; g.arm = arm; g.side = side; g.lids = lids;
+  const arm = rig(sleeve, .05, w.skin); shadowy(body); g.add(body, arm); g.body = body; g.arm = arm; g.side = side; g.lids = lids; g.hat = helm_;
   let next = 1 + Math.random() * 3; // blink every few seconds
   g.look = (x, y) => { head.rotation.set(x, y, 0); helm_.rotation.set(x, y, 0); if (time > next + .16 || time < next - 9) next = time + 1.5 + Math.random() * 4; const b = time > next ? Math.sin(clamp((time - next) / .16, 0, 1) * Math.PI) : 0; lids.rotation.x = -b * .72; }; return g; }

@@ -5,7 +5,7 @@ try { best = JSON.parse(localStorage.getItem('rivers.best2')) || {}; } catch { }
 function reset() {
   Object.assign(G, { x: R.cx(14), s: 14, vx: 0, vs: 1.5, yaw: 0, om: 0, y: R.elev(14), vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, air: 100, time: 0, score: 0, cleared: 0, bags: 0, stroke: 0, side: 1, shake: 0, flip: 0, tossT: 0, rough: 0, warn: 0, rapid: -1, lip: null, bump: 0, punch: 0, hitT: 0, bow: 0, swims: 0, swim: null, hostSwim: null, cap: 0, right: 0, up: false, free: 0, touch: -9, pinS: 14, pinT: 0 });
   for (const m of mates) { board(m); m.stam = 1; m.spent = false; } G.restT = 0; for (const b of bagObjs) { b.done = false; b.o.visible = true; }
-  canoe.setup(); Spray.clear(); Drift.setup(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
+  canoe.setup(); Spray.clear(); Drift.setup(); Fauna.setup(); Stars.wear(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
 }
 let sayT = 0, signT = 0;
 function say(t, warn) { const e = $('say'); e.textContent = t; e.className = warn ? 'warn' : ''; e.style.opacity = 1; sayT = 2.4; }
@@ -107,7 +107,7 @@ function finish(ok) { if (!playing()) return; if (coach.on) return coach.done();
   const rows = [[canoe.on ? 'Falls and river points' : `River points (${G.cleared} of ${R.rapids.length} rapids)`, G.score]]; if (ok) rows.push(...canoe.on ? [] : [['Crew aboard', crew * 150]], [canoe.on ? 'Kayak condition' : 'Raft air left', Math.round(G.air) * 5], ['Time bonus', Math.max(0, Math.round((R.def.par - G.time) * 8))]);
   const total = rows.reduce((a, r) => a + r[1], 0), rec = total > (best[R.def.id] || 0); if (rec) { best[R.def.id] = total; try { localStorage.setItem('rivers.best2', JSON.stringify(best)); } catch { } }
   rows.push([rec ? 'New best' : `Total (best ${best[R.def.id].toLocaleString()})`, total]); $('tally').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1].toLocaleString()}</td></tr>`).join('');
-  if (ok) [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, .15, 'triangle', i * .13)); cards(); net.total = total; net.finished(ok); $('again').focus(); }
+  if (ok) [523, 659, 784, 1047].forEach((f, i) => tone(f, .4, .15, 'triangle', i * .13)); net.total = total; net.finished(ok); Stars.finish(ok); Ghost.finish(ok); Replay.offer(); cards(); $('again').focus({ preventScroll: true }); $('end').scrollTop = 0; }
 
 /* ---------- drawing a frame ---------- */
 const strokeT = V(0, 0, 0), strokeB = V(0, 0, 0);
@@ -145,13 +145,14 @@ function draw(dt) {
   for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
   duck += ((holding() ? 1 : 0) - duck) * (1 - Math.exp(-dt * 11)); const lk = 1 - Math.exp(-dt * (locked() ? 40 : 14)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake * opts.shake, j = k => (noise(time * 22, k) - .5) * q;
   const wet0 = net.seat ? net.seat.out && !net.seat.lost && net.seat : G.swim, inWater = mode !== 'menu' && wet0 && G.flip < 1.5 ? wet0 : null; crawl.visible = !!inWater; if (!inWater) swimYaw = null;
-  me.visible = mode !== 'menu' && !net.seat && !inWater; net.helm();
-  if (mode === 'menu') { const a = time * .05, w = innerWidth > 700; if (w) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .3, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.position.set(G.x + 3.9 + Math.sin(a) * .5, G.y + 2.6, -G.s + 5.6); cam.up.set(0, 1, 0); cam.lookAt(G.x + (w ? -2.6 : .5), G.y + (w ? .6 : 0), -G.s - 5); }
+  me.visible = mode !== 'menu' && !net.seat && !inWater && !Replay.on; net.helm();
+  if (Replay.on) { raft.updateMatrixWorld(); Replay.cam(); }
+  else if (mode === 'menu') { const a = time * .05, w = innerWidth > 700; if (w) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .3, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.position.set(G.x + 3.9 + Math.sin(a) * .5, G.y + 2.6, -G.s + 5.6); cam.up.set(0, 1, 0); cam.lookAt(G.x + (w ? -2.6 : .5), G.y + (w ? .6 : 0), -G.s - 5); }
   else { if (cam.view) { cam.clearViewOffset(); cam.view = null; } raft.updateMatrixWorld(); if (inWater) swimView(inWater, inWater.act ?? keys.fwd, dt); else { eye.set(0, (cam.aspect < 1 ? 1.62 : 1.42) - duck * .3, 1.62); const seat = net.seat; if (seat) eye.set(seat.g.home.x, seat.g.home.y + (cam.aspect < 1 ? .98 : .86) - duck * .16, seat.g.home.z + .02); if (canoe.on) canoe.eye(eye); eye.applyMatrix4(raft.matrixWorld); if (G.flip) eye.y = Math.max(eye.y, G.y + .5); cam.position.copy(eye); cam.position.y += j(3) * .25; cam.rotation.order = 'YXZ'; const hand = calm ? 0 : .25 + Math.min(1, R.amp(G.x, G.s)), w = (f, k) => (noise(time * f, k) - .5) * hand; // hand-held sway, stronger in rapids
     cam.rotation.set(-.13 + G.pitch * (canoe.on ? .85 : .6) + look.y + j(1) * .16 + w(2.6, 11) * .035, G.yaw + look.x + j(2) * .12 + w(1.9, 17) * .04, G.roll * .62 + over * (calm ? .15 : canoe.on ? .85 : .45) + j(5) * .12 + w(2.1, 23) * .06); } }
   for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < 460 + i % 11 * 5; if (c.near) c.o.geometry = d > -95 && d < (c.swap || 45) ? c.near : c.far; }
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
-  canoe.pose(mode === 'menu', e); canoe.gauge(); canoe.sea(dt); net.draw(dt); Nature.follow(-cam.position.z); Post.render(dt); drawLens(dt);
+  canoe.pose(mode === 'menu' || Replay.on, e); Ghost.draw(); if (dt > 0) Fauna.step(dt); canoe.gauge(); canoe.sea(dt); net.draw(dt); Nature.follow(-cam.position.z); Post.render(dt); drawLens(dt);
 }
 const put = (el, v) => { if (el.shown !== v) { el.shown = v; el.textContent = v; } };
 function hud(dt) { if ((sayT -= dt) < 0) $('say').style.opacity = 0; if ((signT -= dt) < 0) $('sign').style.opacity = 0; put($('pts'), G.score.toLocaleString()); put($('clock'), mmss(G.time)); $('air').firstChild.style.transform = `scaleX(${G.air / 100})`; $('air').className = G.air < 30 ? 'low' : ''; for (const m of mates) { m.el.style.background = m.who ? 'none' : ''; m.el.style.setProperty('--st', m.lost ? 0 : m.stam.toFixed(2)); m.el.style.setProperty('--sc', m.spent || m.stam < .3 ? '#ff8a6d' : '#8fe0c4'); }
@@ -168,11 +169,12 @@ function quality(raw) { if (tune.done || raw > .25 || document.hidden || (tune.w
 const meter = { on: location.hash === '#fps', t: 0, n: 0, el: $('fps') }; addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && e.target.tagName !== 'INPUT') { meter.on = !meter.on; meter.el.hidden = !meter.on; } });
 function count(raw) { if (!meter.on) return; meter.t += raw; if (++meter.n && meter.t > .5) { meter.el.hidden = false; meter.el.textContent = `${Math.round(meter.n / meter.t)} fps`; meter.t = meter.n = 0; } }
 function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000,  dt = Math.max(.001, even(raw)); last = now; Controls.frame(dt); if (mode === 'paused' && !net.racing) return;
-  if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); const n = Math.max(1, Math.ceil(dt * 90 - .01)); for (let i = 0; i < n; i++) step(dt / n); } net.tick(); coach.tick(dt); hud(dt); }
+  let shown = dt; if (Replay.on) shown = Replay.frame(raw);
+  else if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); const n = Math.max(1, Math.ceil(dt * 90 - .01)); for (let i = 0; i < n; i++) step(dt / n); if (playing()) { Ghost.step(dt); Replay.step(dt); } } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
   Sound.frame(dt);
   quality(raw); count(raw);
-  if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(dt); }
+  if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(shown); }
 const BASE = matchMedia('(pointer:coarse)').matches ? 1 : 0; Post.level(BASE); // phones start one step down
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); Post.size(); }
 addEventListener('resize', size);
@@ -180,13 +182,13 @@ addEventListener('resize', size);
 /* ---------- menus and input ---------- */
 const outline = (r, flat) => { const a = [], b = [], k = 3, w = flat ? 1.5 : 4; for (let s = 0; s <= r.FINISH; s += 12) { const c = flat ? 0 : r.cx(s) * k, h = r.width(s) / 2 * w; flat ? (a.push(`${s},${70 - h}`), b.unshift(`${s},${70 + h}`)) : (a.push(`${c - h},${s}`), b.unshift(`${c + h},${s}`)); } return a.concat(b).join(' '); };
 const LONG = Math.max(...rivers.map(r => r.FINISH));
-function cards() { paintCraft(!!R.def.canoe); $('rivers').innerHTML = rivers.map((r, i) => !!r.def.canoe !== !!R.def.canoe ? '' : `<button role="radio" id="r-${r.def.id}" aria-checked="${r === R}"${r.def.warn ? ' class="danger"' : ''} data-i="${i}"><b>${r.def.name}</b><span>${r.FINISH.toLocaleString()} m long</span><svg viewBox="0 0 ${LONG} 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="${outline(r, true)}" fill="${r.def.look.shallow}"/></svg><span style="text-align:left">${r.def.grade}${best[r.def.id] ? `. Best ${best[r.def.id].toLocaleString()}` : ''}</span><span>${r.wMin}–${r.wMax} m wide</span>${r.def.warn ? '<em class="warnin"><strong>DO NOT TRY THIS</strong>This is for professionals. Attempt at your own risk.</em>' : ''}</button>`).join(''); }
+function cards() { paintCraft(!!R.def.canoe); $('rivers').innerHTML = rivers.map((r, i) => !!r.def.canoe !== !!R.def.canoe ? '' : `<button role="radio" id="r-${r.def.id}" aria-checked="${r === R}"${r.def.warn ? ' class="danger"' : ''} data-i="${i}"><b>${r.def.name}</b><span>${r.FINISH.toLocaleString()} m long</span><svg viewBox="0 0 ${LONG} 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="${outline(r, true)}" fill="${r.def.look.shallow}"/></svg><span style="text-align:left">${Stars.row(r.def.id)}${r.def.grade}${best[r.def.id] ? `. Best ${best[r.def.id].toLocaleString()}` : ''}</span><span>${r.wMin}–${r.wMax} m wide</span>${r.def.warn ? '<em class="warnin"><strong>DO NOT TRY THIS</strong>This is for professionals. Attempt at your own risk.</em>' : ''}</button>`).join(''); }
 function chart() { const m = $('map'), W = 2 * Math.max(...outline(R).split(' ').map(p => Math.abs(parseFloat(p)))) + 20; m.setAttribute('viewBox', `${-W / 2} 0 ${W} ${R.FINISH}`); m.setAttribute('preserveAspectRatio', 'none'); const k = R.FINISH / 380 * 5; m.innerHTML = `<polygon points="${outline(R)}" fill="#fff" fill-opacity=".8"/>` + R.drops.map(d => `<rect x="-60" width="120" y="${d.s - k / 3}" height="${k * .6}" fill="#ff6a4d"/>`).join('') + `<ellipse id="dot" rx="${W * .115}" ry="${k * 1.3}" cx="0" cy="0" fill="#ffc81f" stroke="#1d1a05" stroke-width="2" vector-effect="non-scaling-stroke"/>`; }
 function choose(r, then) { $('start').disabled = true; $('start').textContent = 'Loading river'; setTimeout(() => { build(r); reset(); chart(); cards(); $('start').disabled = false; $('start').textContent = 'Push off'; try { localStorage.setItem('rivers.last', r.def.id); localStorage.setItem(r.def.canoe ? 'rivers.canoe' : 'rivers.raft', r.def.id); } catch { } then?.(); }, 40); }
 $('rivers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || $('start').disabled) return; const r = rivers[+b.dataset.i]; for (const x of $('rivers').children) x.setAttribute('aria-checked', x === b); if (r !== R) choose(r); });
 for (const b of $('craft').children) b.onclick = () => { const c = b.id === 'craft-canoe'; if ($('start').disabled || c === canoe.on) return; const k = c ? 'rivers.canoe' : 'rivers.raft'; let id = null; try { id = localStorage.getItem(k); } catch { } const list = rivers.filter(r => !!r.def.canoe === c); paintCraft(c); choose(list.find(r => r.def.id === id) || list[0]); };
 function paintCraft(c) { $('craft-raft').setAttribute('aria-checked', !c); $('craft-canoe').setAttribute('aria-checked', c); }
-const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready', 'settings']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
+const show = id => { for (const k of ['menu', 'paused', 'end', 'friends', 'ready', 'settings', 'gear']) $(k).hidden = k !== id; $('hud').hidden = !!id; };
 // mouse lock: held while a run is on; losing it (Esc) pauses. Without it, the pointer's place on screen steers the view.
 const locked = () => document.pointerLockElement === $('view'), unlock = () => { if (locked()) document.exitPointerLock(); };
 let pausedAt = 0;
@@ -194,7 +196,7 @@ function lock(retry) { if (mode !== 'run' || locked() || document.body.classList
   // browsers refuse for about a second after Esc, so try once more
   const no = () => { if (retry) setTimeout(lock, 1400); }; try { $('view').requestPointerLock()?.catch?.(no); } catch { no(); } }
 document.addEventListener('pointerlockchange', () => { if (locked()) { if (mode !== 'run') unlock(); else look.tx = look.ty = 0; } else pause(true); });
-function begin() { audio(); for (const k in keys) keys[k] = false; reset(); net.reset(); mode = 'run'; show(null); document.activeElement?.blur(); say(canoe.on ? 'In the air, tilt the nose into the green' : 'Stay off the rocks'); sayT = 4; look.tx = look.ty = 0; lock(true); }
+function begin() { audio(); for (const k in keys) keys[k] = false; reset(); net.reset(); mode = 'run'; fresh(); show(null); document.activeElement?.blur(); say(canoe.on ? 'In the air, tilt the nose into the green' : 'Stay off the rocks'); sayT = 4; look.tx = look.ty = 0; lock(true); }
 function pause(on) { if (on && mode === 'run') { mode = 'paused'; pausedAt = performance.now(); unlock(); show('paused'); if (!net.racing) au?.c.suspend(); $('resume').focus(); } else if (!on && mode === 'paused') { mode = 'run'; show(null); audio(); document.activeElement?.blur(); lock(true); } for (const k in keys) keys[k] = false; }
 $('start').onclick = () => coach.taught || canoe.on ? begin() : coach.start(); $('restart').onclick = () => coach.on ? coach.start() : begin(); $('again').onclick = () => net.racing ? net.lobby() : begin(); $('resume').onclick = () => pause(false); $('pauseb').onclick = () => pause(true);
 for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { if (net.racing) return net.lobby(); if (coach.on) return coach.leave(); mode = 'menu'; reset(); cards(); show('menu'); $('hud').hidden = true; audio(); };

@@ -1,6 +1,6 @@
 // Everything you hear. No sound files: the river, the splashes, the animals, the instruments and the music are all made here from noise and maths.
 // opts (what the player chose in Settings) lives here too, because sound needs it first.
-const OPTS = { master: .8, fx: .9, music: .55, voices: true, gfx: 'auto', mouse: 1, invert: false, shake: 1, buzz: true, keys: {} };
+const OPTS = { master: .8, fx: .9, music: .55, voices: true, gfx: 'auto', mouse: 1, invert: false, shake: 1, buzz: true, ghost: true, keys: {} };
 const opts = { ...OPTS }; try { const o = JSON.parse(localStorage.getItem('rivers.opts')); for (const k in OPTS) if (o && typeof o[k] === typeof OPTS[k]) opts[k] = o[k]; } catch { }
 const saveOpts = () => { try { localStorage.setItem('rivers.opts', JSON.stringify(opts)); } catch { } };
 let au = null, muted = false; try { muted = localStorage.getItem('rivers.mute') === '1'; } catch { }

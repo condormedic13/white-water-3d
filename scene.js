@@ -151,10 +151,9 @@ const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness:
 
 /* ---------- geometry helpers ---------- */
 function merge(parts) { // [geometry, colour, or nothing to keep its own]
-  const pos = [], nor = [], cl = [];
-  for (const [g0, c] of parts) { const g = g0.index ? g0.toNonIndexed() : g0; const k = c && col(c);
-    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); if (!c) cl.push(...g.attributes.color.array); else for (let i = 0; i < g.attributes.position.count; i++) cl.push(k.r, k.g, k.b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return g;
+  const L = parts.map(([g0, c]) => [g0.index ? g0.toNonIndexed() : g0, c]), n = L.reduce((a, [g]) => a + g.attributes.position.count, 0) * 3, pos = new Float32Array(n), nor = new Float32Array(n), cl = new Float32Array(n); let at = 0;
+  for (const [g, c] of L) { const m = g.attributes.position.count * 3; pos.set(g.attributes.position.array.subarray(0, m), at); nor.set(g.attributes.normal.array.subarray(0, m), at); if (!c) cl.set(g.attributes.color.array.subarray(0, m), at); else { const k = col(c); for (let i = 0; i < m; i += 3) { cl[at + i] = k.r; cl[at + i + 1] = k.g; cl[at + i + 2] = k.b; } } at += m; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); return g;
 }
 const frond = a => { const g = new THREE.PlaneGeometry(.62, 3, 2, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = (p.getY(i) + 1.5) / 3, x = p.getX(i) * (1 - u * .8) * (.4 + u * 1.6 > 1 ? 1 : .4 + u * 1.6); p.setXYZ(i, x, 6 + 1.1 * u - 2.4 * u * u - Math.abs(x) * .5, u * 2.6); } g.computeVertexNormals(); return g.rotateY(a); };
 const PALM = merge([[new THREE.CylinderGeometry(.11, .19, 6.1, 7).translate(0, 3, 0), '#8a7355'], ...[...Array(10)].map((_, i) => [frond(i * .628 + (i % 2) * .15), i % 2 ? '#4f9a35' : '#3d8230']), [new THREE.IcosahedronGeometry(.2, 1).translate(.15, 5.85, .1), '#6b4a2a']]);
@@ -288,7 +287,7 @@ const FIST = [fist(1), fist(-1)], HB = new THREE.Matrix4(), hx_ = V(0, 0, 0), hz
 function rig(sleeve, r, skin = '#c98f68') { const g = new THREE.Group(), sk = People.dress(mat(skin, { roughness: .58, vertexColors: true }), true), cl = People.dress(new THREE.MeshStandardMaterial({ color: sleeve, roughness: .78, vertexColors: true, side: 2 }), false, `vec3(${r},.3,${r})`), plain = mat(sleeve, { roughness: .78 }), patch = mat(shadeOf(sleeve, .45), { roughness: .85 }), shaft = new THREE.Mesh(CYL, mat('#2b7fa6', { roughness: .4 })), blade = new THREE.Mesh(BLADE, mat('#ffffff', { roughness: .38, vertexColors: true, side: 2 })), grip = new THREE.Mesh(new THREE.CapsuleGeometry(.022, .1, 4, 8).rotateZ(1.57), mat('#f0dc1e'));
   const arms = [0, 1].map(i => ({ up: new THREE.Mesh(UPPER, cl), lo: new THREE.Mesh(LOWER, cl), el: new THREE.Mesh(new THREE.SphereGeometry(r * .99, 14, 10), patch), sh: new THREE.Mesh(new THREE.SphereGeometry(r * 1.2, 16, 12), plain), h: new THREE.Mesh(FIST[i], sk) }));
   for (const a of arms) { a.h.scale.setScalar(r / .05 * 1.06); g.add(a.up, a.lo, a.el, a.sh, a.h); } g.add(shaft, blade, grip); const T = V(0, .3, -.3), B = V(.6, .2, -.6);
-  const blade2 = blade.clone(); blade2.visible = false; g.add(blade2);
+  const blade2 = blade.clone(); blade2.visible = false; g.add(blade2); g.blades = [blade, blade2];
   // a kayak paddle: a blade at both ends, l and r are where the ends point
   // eased twice, so hands speed up and slow down instead of starting with a jerk
   const T1 = T.clone(), B1 = B.clone(), ease = (t, b, k) => { k = 1 - (1 - k) ** 2; T1.lerp(t, k); B1.lerp(b, k); T.lerp(T1, k); B.lerp(B1, k); };

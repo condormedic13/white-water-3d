@@ -53,7 +53,7 @@ void main(){float z,d=rim(uv_,z),da=away(uv_);vec3 p=at(uv_,min(z,.99999));vec3 
     U.refM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
     // cut away everything under the water
     pl.setFromNormalAndCoplanarPoint(n, O).applyMatrix4(vc.matrixWorldInverse); clip.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const p = vc.projectionMatrix, e = p.elements; q4.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q4)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 + .003; e[14] = clip.w; vc.projectionMatrixInverse.copy(p).invert();
-    const hid = []; const hide = o => { if (o.visible) { o.visible = false; hid.push(o); } }; for (const c of chunks) if (c.o.material === waterMat || Math.abs(c.s + 30 - G.s) > (c.far && !c.swap ? 100 : 200)) hide(c.o); for (const o of [...Nature.all, Drift.all[0], Drift.all[1], spray, rain, me, crawl]) hide(o); if (mode !== 'menu' && !G.swim) hide(raft); for (const m of mates) if (m.tag) hide(m.tag);
+    const hid = []; const hide = o => { if (o.visible) { o.visible = false; hid.push(o); } }; for (const c of chunks) if (c.o.material === waterMat || Math.abs(c.s + 30 - G.s) > (c.far && !c.swap ? 100 : 200)) hide(c.o); for (const o of [...Nature.all, Drift.all[0], Drift.all[1], spray, rain, me, crawl]) hide(o); if (mode !== 'menu' && !G.swim && !Replay.on) hide(raft); hide(Fauna.birds); for (const m of mates) if (m.tag) hide(m.tag);
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, vc); renderer.shadowMap.autoUpdate = sh; for (const o of hid) o.visible = true; }
 
   // the colours of the light also colour the grade: cool or warm shadows, sunny highlights
@@ -67,7 +67,7 @@ void main(){float z,d=rim(uv_,z),da=away(uv_);vec3 p=at(uv_,min(z,.99999));vec3 
     river(d) { const a = unit(U.amb.value.clone()), s = unit(U.sunC.value.clone()); X.gLo.value.set(1, 1, 1).lerp(a, .28); X.gHi.value.set(1, 1, 1).lerp(s, .12); X.mist.value = .0075 * Math.pow(d.fog / .0045, 1.15) * (d.tree === 'cactus' ? .5 : 1); this.mistK = X.mist.value; fresh = true; },
     render(dt) { plane(); if (!ok) { U.refOn.value = 0; renderer.render(scene, cam); return; } if (!main) this.size(); reflect(); renderer.setRenderTarget(main); renderer.render(scene, cam);
       X.nf.value.set(cam.far * cam.near / (cam.far - cam.near), cam.far / (cam.far - cam.near)); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); X.now.value.copy(vp); X.inv.value.copy(vp).invert(); X.eye.value.setFromMatrixPosition(cam.matrixWorld); if (old.distanceTo(X.eye.value) > 4) fresh = true; old.copy(X.eye.value); if (fresh) X.prev.value.copy(vp);
-      X.blur.value = calm || tier > 2 || fresh || mode === 'menu' ? 0 : .55 * Math.min(1, .034 / Math.max(dt, .004)); X.mist.value = fog && !canoe.stats.wet ? this.mistK : 0;
+      X.blur.value = Replay.on ? 0 : calm || tier > 2 || fresh || mode === 'menu' ? 0 : .55 * Math.min(1, .034 / Math.max(dt, .004)); X.mist.value = fog && !canoe.stats.wet ? this.mistK : 0;
       sp3.copy(cam.position).addScaledVector(SUN, 500); const front = SUN.dot(look_.set(0, 0, -1).transformDirection(cam.matrixWorld)); sp3.project(cam); X.sunS.value.set(sp3.x * .5 + .5, sp3.y * .5 + .5, smooth(.1, .5, front));
       if (X.mist.value) run(fogM, fog); run(lastM, null); X.prev.value.copy(vp); fresh = false; } };
 })();
