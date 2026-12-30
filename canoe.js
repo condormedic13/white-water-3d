@@ -36,11 +36,21 @@ const canoe = (() => {
   function tip(side) { if (G.cap) return; G.cap = .001; G.right = 0; G.up = false; G.flipSide = side || 1; G.swims++; C.under = 0; wetLens(1); burst(.7, 700, .8); say(touch() ? 'Upside down! Press Hold on to roll up' : 'Upside down! Hold Space to roll up', true); sayT = 6; }
   function land(fall, v, cross, hold) { const h = C.h || fall, err = Math.abs(-G.pitch - ideal(h)) + Math.max(0, cross - .4) * 1.2 - (hold ? .1 : 0), big = Math.min(1, fall / 14), deg = Math.round(-G.pitch * 57.3), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw);
     for (let k = 0; k < 3; k++) splash(G.x + hx * (k - 1), G.y + .3, G.s + hs * (k - 1), 40 + fall * 9 | 0, 3 + fall * .35, .14 + big * .12, 1.8); G.shake = Math.min(1.4, .3 + big); wetLens(.5 + big * 1.2); burst(Math.min(1, .4 + big), 900, .7 + big); tone(48, .5, .45, 'sine');
-    G.vs *= .75; G.vx *= .7; C.dive = { u: 0, d: clamp(.75 + fall * .2, 1.2, 5) + Math.max(0, fall - 25) * .05, T: clamp(.95 + fall * .085, 1.1, 3) + Math.max(0, fall - 25) * .016, y: 0 }; C.deepest = Math.max(C.deepest, C.dive.d); bubble(NB, 2); C.falls++; C.best = Math.max(C.best, fall);
+    G.vs *= .75; G.vx *= .7; C.dive = { t: 0, d: 0, v, foot: G.s - 1 }; Water.poke(G.x + hx * .8, G.s + hs * .8, -clamp(v * .05, .25, .9), 1, 1.5); // the boat punches a hole; the river closes it again
+    bubble(NB, 2); C.falls++; C.best = Math.max(C.best, fall);
     const m = fall.toFixed(fall < 10 ? 1 : 0) + ' m';
     if (err < .22) { const p = Math.round(fall * 60) + 100; G.score += p; C.clean++; say(`Perfect dive, ${m} +${p}`); tone(659, .15); tone(880, .15, .15, 'triangle', .09); tone(1175, .35, .15, 'triangle', .18); }
     else if (err < .48) { const p = Math.round(fall * 30) + 50; G.score += p; say(`Good landing, ${m} +${p}`); tone(523, .15); tone(784, .3, .15, 'triangle', .1); }
     else { const flat = -G.pitch < ideal(h); hurt((err < .8 ? 5 : 10) + fall * (err < .8 ? .8 : 1.5)); if (err >= .8 || Math.random() < (hold ? .2 : .45) + (G.air ? 0 : .3)) tip(Math.sin(G.yaw) > 0 ? 1 : -1); else { say(cross > .75 ? `Sideways landing, ${m}` : flat ? `Too flat, ${m}. Tilt further down` : `Too steep, ${m}. Ease off sooner`, true); sayT = 3.5; } } }
+
+  // The kayak under water, and as it settles after popping up. Five slices along the hull each push up with the water they displace.
+  // Water full of bubbles holds you up badly and the falling jet drives you down, until both fade. More volume in the bow turns the nose up first.
+  function buoy(dv, ty, rise, pull, dt) { const sn = Math.sin(G.pitch), cs = Math.cos(G.pitch); let air = 0, wd = 0, lift = 0, turn = 0, under = 0;
+    if (dv) { dv.t += dt; dv.d = ty - G.y; C.deepest = Math.max(C.deepest, dv.d); const far = Math.max(0, G.s - dv.foot), jet = Math.exp(-((far / (2.5 + dv.v * .12)) ** 2) - Math.max(0, dv.d) / (1 + dv.v * .3) - dv.t / 1.4); wd = -dv.v * .13 * jet; air = .5 * Math.exp(-dv.t / (.5 + dv.v * .03)); }
+    for (const o of [-1.7, -.85, 0, .85, 1.7]) { const f = clamp(1 / 3 + (ty + rise * o / 3.2 - G.y - sn * o) / .5, 0, 1), p = f * (1 + .15 * o) / 5; lift += p; turn += p * o; under += f / 5; }
+    const B = 29.4 * (1 - air), rel = G.vy - wd, k = rel > 0 ? 1.5 : lerp(1.1, .72, Math.abs(sn)); // three times its weight if it is all under. Nose-on it slips down more easily than flat; coming up, you sitting in it are the brake
+    G.vy += (B * lift - 9.8 - k * rel * Math.abs(rel) * under - (dv ? .3 : 3.2) * G.vy * Math.min(1, under * 1.5) + pull * sn * 2) / (1 + .5 * under) * dt; G.y += G.vy * dt;
+    G.vp += ((B * (turn * cs - .24 * lift * sn)) / 1.1 - G.vp * (dv ? 2.4 : 5) * (.4 + under)) * dt; G.pitch = clamp(G.pitch + G.vp * dt, -1.55, 1.1); }
 
   function step(dt) {
     G.time += dt; time += dt; Water.run(R, dt, G.s); G.wet = true; const [fx, fv, spin] = afloat(1.5, .35), fyaw = Math.atan2(-fx, fv), hx = -Math.sin(G.yaw), hs = Math.cos(G.yaw), rx = hs, rs = -hx, run = mode === 'run' && !G.cap, hold = G.hold = run && !!keys.hold;
@@ -60,23 +70,22 @@ const canoe = (() => {
 
     // the water under the boat, or the air
     const H = (f, r) => R.height(G.x + hx * f + rx * r, G.s + hs * f + rs * r, time), a = H(1.6, 0), b = H(-1.6, 0), mid = H(0, 0), c = H(0, .45), d = H(0, -.45), ty = (a + b + 2 * mid) / 4, slope = (ty - (G.ty ?? ty)) / dt; G.ty = ty; if (!flying && !dv) slide(a - b, c - d, 3.2, .9, hx, hs, dt);
-    G.vy -= 9.8 * dt; const deep = ty - G.y; if (dv) { // under water: down fast, then up faster and faster until it pops out. Paddling forward gets you up sooner
-      dv.u = Math.min(1, dv.u + dt / dv.T * (push > 0 && dv.u > .28 ? 1.45 : 1)); const k = dv.u < .28 ? Math.sin(dv.u / .28 * Math.PI / 2) : 1 - ((dv.u - .28) / .72) ** 2, y = dv.d * k; G.vy = 0; G.y += (ty - y - G.y) * Math.min(1, dt * 14);
-      if (!dv.bow && dv.u > .5 && y < Math.sin(G.pitch) * 2.3) { dv.bow = true; splash(G.x + hx * 2, ty + .3, G.s + hs * 2, 60, 4.5, .15, 1.3); burst(.5, 1500, .5); }
-      if (dv.u >= 1) { C.dive = null; C.hop = 1; G.vy = 2.4 + Math.min(5, dv.d) * .24; splash(G.x + hx, G.y + .4, G.s + hs, 70, 4, .16, 2.2); splash(G.x - hx, G.y + .3, G.s - hs, 40, 3, .14, 1.8); burst(.6, 1300, .7); G.shake = Math.min(1, G.shake + .25); } }
-    else if (deep > -.05) G.vy += (Math.min(deep, 1.4) * 62 + 9.8 - (G.vy - clamp(slope, -5, 5)) * (deep > .4 ? 4.5 : 8)) * dt; G.y += G.vy * dt; if (!C.dive && !dv && G.y < ty - 1.7) { G.y = ty - 1.7; G.vy = Math.max(0, G.vy); }
+    const deep = ty - G.y, loose = dv || C.hop > 0; if (loose) buoy(dv, ty, a - b, push > 0 ? pull : 0, dt); else G.vy -= 9.8 * dt; if (dv) {
+      if (!dv.bow && G.vy > 0 && G.y + Math.sin(G.pitch) * 1.9 > ty) { dv.bow = true; burst(.5, 1500, .5); }
+      if (G.vy > 0 && deep < .1 || dv.t > 9) { C.dive = null; C.hop = 1; burst(.6, 1300, .7); G.shake = Math.min(1, G.shake + .25); } }
+    else if (loose) G.y = Math.max(G.y, ty - 1.7);
+    else if (deep > -.05) G.vy += (Math.min(deep, 1.4) * 62 + 9.8 - (G.vy - clamp(slope, -5, 5)) * (deep > .4 ? 4.5 : 8)) * dt; if (!loose) G.y += G.vy * dt; if (!C.dive && !loose && G.y < ty - 1.7) { G.y = ty - 1.7; G.vy = Math.max(0, G.vy); }
     const next = R.drops.find(q => G.s < q.s + q.len + 14 && G.s > q.s - 1), gap = G.y - ty;
     if (!C.fly && !C.dive && !C.hop && gap > .8) { C.fly = true; C.y0 = G.y; C.h = next ? next.h : gap; G.vp *= .4; C.spin = (Math.random() < .5 ? -1 : 1) * (.7 + Math.random() * .6); }
     if (C.fly) { // the lip knocks the nose off line, so it has to be steered back
       C.y0 = Math.max(C.y0, G.y); const lean = mode === 'run' ? (keys.back ? 1 : 0) - (keys.fwd ? 1 : 0) : 0; G.vp += (lean * 4.6 - G.vp * 2.4 + C.spin) * dt; G.pitch = clamp(G.pitch + G.vp * dt, -1.55, .9); G.vr += (-G.roll * 6 - G.vr * 3) * dt; G.roll += G.vr * dt;
-      if (gap < .12) { C.fly = false; const fall = C.y0 - G.y, v = -G.vy; if (fall > 1.8) land(fall, v, cross, hold); G.vy = -Math.min(v, 8.5); } }
-    else { const want = dv ? (dv.u < .22 ? G.pitch * .85 : smooth(.3, .7, dv.u) * lerp(.36, .66, Math.min(1, (dv.d - 1.2) / 3.8))) : C.hop ? lerp(-.04, .5, Math.max(0, C.hop - .35) / .65) : clamp(Math.atan2(a - b, 3.2), -.55, .6), wr = clamp(Math.atan2(c - d, .9), -.5, .5); G.vp += ((want - G.pitch) * 34 - G.vp * 8) * dt; G.pitch += G.vp * dt; G.vr += ((wr * .8 + turn * -.06 - G.roll) * 40 - G.vr * 7) * dt; G.roll += G.vr * dt; }
+      if (gap < .12) { C.fly = false; const fall = C.y0 - G.y, v = -G.vy; if (fall > 1.8) land(fall, v, cross, hold); if (!C.dive) G.vy = -Math.min(v, 8.5); } }
+    else { const want = clamp(Math.atan2(a - b, 3.2), -.55, .6), wr = clamp(Math.atan2(c - d, .9), -.5, .5); if (!loose) { G.vp += ((want - G.pitch) * 34 - G.vp * 8) * dt; G.pitch += G.vp * dt; } G.vr += ((wr * .8 + turn * -.06 - G.roll) * 40 - G.vr * 7) * dt; G.roll += G.vr * dt; }
 
-    if (C.hop) { const was = C.hop; C.hop = Math.max(0, C.hop - dt / 1.1); if (was > .45 && C.hop <= .45) { splash(G.x + hx * 1.8, G.y + .2, G.s + hs * 1.8, 40, 2.6, .12, 1.3); burst(.35, 900, .4); } }
+    if (C.hop) { const was = C.hop; C.hop = Math.max(0, C.hop - dt / 1.1); if (was > .45 && C.hop <= .45) burst(.35, 900, .4); }
     // waves, spray and mist
     const A = R.amp(G.x, G.s); G.rough -= dt; if (!C.fly && !dv && A > .4 && cross > .6 && G.rough <= 0) { G.rough = 1.6; if (Math.random() < A * (hold ? .15 : .55) + (G.air ? 0 : .2)) tip(1); else say('Sideways to the waves! Turn or hold on', true); }
-    if (A > .25 && !C.fly && !dv && Math.random() < A * dt * 5) { splash(G.x + hx * 2.2, G.y + .2, G.s + hs * 2.2, 5 + A * 20 | 0, 1.4 + A * 2.6, .09); if (Math.random() < .5) wetLens(A * .4); }
-    for (const q of R.drops) if (Math.abs(G.s - q.s) < 70 && Math.random() < dt * 85) { const e = q.s + q.len + Math.random() * 3.5, w = R.width(e) * (Math.random() - .5) * .95, keep = G.vs, k = Math.min(1, q.h / 14); G.vs = 0; splash(R.cx(e) + w, R.elev(e) + .2 + Math.random() * k * 2, e, 2, 1.8 + k * 4, .25 + k * .4); G.vs = keep; }
+
 
     // upside down: hold to roll. The river rolls you up in the end if you do not
     if (G.cap) { C.under += dt; if (!G.up) { G.cap = Math.min(1, G.cap + dt / .45); const go = mode === 'run' && keys.hold; G.right = clamp(G.right + (go ? 1 / .9 : C.under > 7 ? 1 : -.8) * dt, 0, 1); if (G.right >= 1 && G.cap >= 1) { G.up = true; burst(.6, 1100, .6); splash(G.x, G.y + .4, G.s, 50, 3.5, .14, 1.6); wetLens(1); say('Rolled back up'); tone(440, .15); tone(660, .25, .16, 'triangle', .1); } } else { G.cap = Math.max(0, G.cap - dt / .5); if (!G.cap) { G.right = 0; G.up = false; } } }
@@ -101,6 +110,6 @@ const canoe = (() => {
     setup() { on = !!R.def.canoe; C = { fly: false, dive: null, hop: 0, deepest: 0, falls: 0, clean: 0, best: 0, under: 0 }; G.ty = undefined; G.call = null; document.body.classList.toggle('canoe', on); $('risk').hidden = true; hull.visible = on; for (const o of raftParts) o.visible = !on; me.position.set(0, on ? .1 : .5, on ? .42 : 1.45); me.legs.visible = !on; $('airl').textContent = on ? 'Kayak' : 'Raft air'; $('tilt').hidden = true; if (on) for (const m of mates) { m.out = m.lost = true; m.g.visible = false; } },
     pose(menu, e) { solo.visible = menu; if (menu) solo.arm.oar(...twin(1, 0, 0, false), e, SH); },
     eye(v) { v.set(0, (cam.aspect < 1 ? 1.2 : 1.02) - duck * .14, .62); },
-    body() { return C.fly || C.dive && C.dive.u > .12 ? null : { x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2.2, w: .45 }; },
+    body() { return C.fly || C.dive && C.dive.d > .6 ? null : { x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2.2, w: .45, y: G.y, pitch: G.pitch }; },
     summary() { return `${C.clean} perfect ${C.clean === 1 ? 'dive' : 'dives'} in ${C.falls} ${C.falls === 1 ? 'landing' : 'landings'}. Longest fall ${C.best.toFixed(1)} m${C.deepest ? `, deepest plunge ${C.deepest.toFixed(1)} m` : ''}.`; } };
 })();

@@ -2,9 +2,11 @@
 // its water is and how fast it moves, and the shallow-water equations (conservation of mass and momentum) decide what happens
 // next: water runs downhill over the bed, piles up on rocks, spins in eddies behind them, stands up in waves over humps, and
 // breaks where fast water meets slow. Nothing here says where a wave goes; it all follows from the shape of the bed.
+// Two tanks run side by side: a fine one around you, and a coarse one (cells three times larger) that reaches as far as you can see.
+// Fresh water for the fine tank comes from the coarse one. Droplets in spray.js take water out of the fine tank and give it back.
 // Depth is stored at cell centres and speed on the faces between them (after Stelling and Duinmeijer, 2003).
-const Water = (() => {
-  const W = 152, H = 224, N = W * H, g = 9.81, THIN = .02, f32 = () => new Float32Array(N), COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches ? 1.35 : 1;
+function tank(W, H, CELL, BACK, SHARP, feed) {
+  const N = W * H, g = 9.81, THIN = .02, f32 = () => new Float32Array(N), COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches ? 1.35 : 1;
   let R = null, DX = .5, DT = .02, j0 = 0, acc = 0, tick = 0, bodies = [], T0 = 0;
   // rows are kept in a ring: river row j lives in slot j mod H, and off[] is the first column of each row, which follows the bends
   const off = new Int32Array(H), lo = new Int32Array(H), hi = new Int32Array(H), cf = new Float32Array(H), rel = new Float32Array(H), vd = new Float32Array(H);
@@ -21,12 +23,13 @@ const Water = (() => {
     const r = slot(j), s = (j + .5) * DX, c = R.cx(s), w = R.width(s) / 2, o = off[r] = Math.round(c / DX - W / 2), q0 = r * W, D = R.deepness(s), V = R.speed(s), k = R.cdx(s), e = R.elev(s), S = R.elev(s - .5) - R.elev(s + .5);
     lo[r] = Math.max(2, Math.floor((c - w) / DX - o) - 2); hi[r] = Math.min(W - 3, Math.ceil((c + w) / DX - o) + 2); cf[r] = R.grip(s); rel[r] = e; vd[r] = V; const gk = 1 / (1 + Math.max(0, S - .06) ** 2 * 1.4);
     for (let i = 0; i < W; i++) { const q = q0 + i, x = (o + i + .5) * DX; press[q] = brk[q] = 0; if (i < lo[r] - 2 || i > hi[r] + 2) { z[q] = eta[q] = e0[q] = e + 5; h[q] = u[q] = v[q] = qx[q] = qs[q] = foam[q] = f0[q] = base[q] = turb[q] = 0; continue; }
-      z[q] = R.bed(x, s); h[q] = Math.max(0, e - z[q]); if (S > .25) h[q] = Math.min(h[q], D * .5); eta[q] = e0[q] = z[q] + h[q]; base[q] = R.base(x, s); const wet = h[q] > THIN; v[q] = wet ? V : 0; u[q] = wet ? V * k : 0; qs[q] = v[q] * h[q]; qx[q] = u[q] * h[q]; foam[q] = f0[q] = wet ? R.foam(x, s) * .6 : 0; turb[q] = Math.max(0, R.amp(x, s) - .08); }
+      z[q] = R.bed(x, s); h[q] = Math.max(0, e - z[q]); if (S > .25) h[q] = Math.min(h[q], D * .5); eta[q] = e0[q] = z[q] + h[q]; base[q] = R.base(x, s); const wet = h[q] > THIN; v[q] = wet ? V : 0; u[q] = wet ? V * k : 0; qs[q] = v[q] * h[q]; qx[q] = u[q] * h[q]; foam[q] = f0[q] = wet ? R.foam(x, s) * .6 : 0; turb[q] = Math.max(0, R.amp(x, s) - .08);
+      if (wet && feed && S < .12) { const t = feed.top(R, x, s), f = t !== null && feed.current(R, x, s); if (f) { h[q] = Math.max(THIN, Math.min(D * 2.5, t - z[q])); eta[q] = e0[q] = z[q] + h[q]; u[q] = f[0]; v[q] = f[1]; qx[q] = u[q] * h[q]; qs[q] = v[q] * h[q]; } } }
     // on something as steep as a waterfall, gravity mostly pulls the water down, not along
     slow[r] = gk; }
   const slow = new Float32Array(H);
-  function start(river, s) { R = river; DX = Math.max(.45, (R.wMax + 5) / (W - 8)) * COARSE; DT = DX / 25; api.DX = DX; j0 = Math.round(s / DX - H * .27); for (let j = j0; j < j0 + H; j++) row(j); acc = 0; }
-  function follow(s) { const want = Math.round(s / DX - H * .27); if (Math.abs(want - j0) > H * .6) { start(R, s); warm(60); } while (j0 < want) { row(j0 + H); j0++; } while (j0 > want) { j0--; row(j0); } }
+  function start(river, s) { R = river; DX = Math.max(CELL, (R.wMax + 5) / (W - 8)) * COARSE; DT = DX / 25; api.DX = DX; j0 = Math.round(s / DX - H * BACK); for (let j = j0; j < j0 + H; j++) row(j); acc = 0; }
+  function follow(s) { const want = Math.round(s / DX - H * BACK); if (Math.abs(want - j0) > H * .6) { start(R, s); warm(60); } while (j0 < want) { row(j0 + H); j0++; } while (j0 > want) { j0--; row(j0); } }
   const warm = n => { for (let i = 0; i < n; i++) step(); };
 
   function weigh(b) { // a floating body: its weight presses a dent in the water, and its hull drags on it. That is all it takes to make a wake
@@ -65,7 +68,7 @@ const Water = (() => {
     f0.set(foam); const dt = DT * 3, k = dt / DX, fade = 1 - dt * .42;
     for (let j = j0 + 1; j < j0 + H - 1; j++) { const r = slot(j), a = r * W; for (let i = lo[r]; i <= hi[r]; i++) { const q = a + i; if (h[q] < THIN) { f2[q] = 0; continue; }
       let y = j - v[q] * k; const x = off[r] + i - .5 * (u[q] + u[q - 1]) * k; if (y < j0) y = j0; const b = Math.floor(y), t = y - b, r1 = slot(b), r2 = slot(b + 1), X = Math.floor(x), f = x - X, n = r1 * W + Math.max(1, Math.min(W - 2, X - off[r1])), m = r2 * W + Math.max(1, Math.min(W - 2, X - off[r2]));
-      let F = ((foam[n] * (1 - f) + foam[n + 1] * f) * (1 - t) + (foam[m] * (1 - f) + foam[m + 1] * f) * t) * fade; const B = brk[q] - .55; if (B > 0) F += B * dt * 2.6; if (h[q] < .3 && v[q] > 3) F += dt * 1.5; f2[q] = F > 1.4 ? 1.4 : F; } }
+      let F = ((foam[n] * (1 - f) + foam[n + 1] * f) * (1 - t) + (foam[m] * (1 - f) + foam[m + 1] * f) * t) * fade; const B = brk[q] * SHARP - .55; if (B > 0) F += B * dt * 2.6; if (h[q] < .3 && v[q] > 3) F += dt * 1.5; f2[q] = F > 1.4 ? 1.4 : F; } }
     [foam, f2] = [f2, foam]; }
 
   // bilinear reading, ignoring dry cells (a rock's top is not water)
@@ -76,7 +79,7 @@ const Water = (() => {
 
   const api = { W, H, DX, half, tex: null, box: [0, 1, 0, 0], set bodies(b) { bodies = b; }, get grid() { return { z, h, u, v, eta, foam, brk, off, lo, hi, slot, rel, j0, DX, DT }; },
     // move the water on by dt seconds around river position s
-    run(river, dt, s) { if (R !== river) { start(river, s); warm(90); } follow(s); acc = Math.min(acc + dt, DT * (api.free ? 99 : 5)); while (acc >= DT) { step(); acc -= DT; } part = acc / DT; },
+    run(river, dt, s) { feed?.run(river, dt, s); if (R !== river) { start(river, s); warm(90); } follow(s); acc = Math.min(acc + dt, DT * (api.free || Water.free ? 99 : 5)); while (acc >= DT) { step(); acc -= DT; } part = acc / DT; },
     top(river, x, s) { return river === R && read(x, s, 0) ? out[0] : null; },
     current(river, x, s) { return river === R && read(x, s, 1) ? [out[0], out[1]] : null; },
     // hand the picture to the graphics card: height above the stand-in river, foam, and the current
@@ -86,11 +89,18 @@ const Water = (() => {
       api.box[0] = (j0 + 2) * DX; api.box[1] = (j0 + H - 4) * DX; api.box[2] = 1 / (W * DX); api.box[3] = 1 / (H * DX); if (api.tex) api.tex.needsUpdate = true; },
     // a splash: pushes the water down in the middle and leaves foam
     poke(x, s, d, f, r = 1) { if (!R) return; for (let j = Math.max(j0 + 2, Math.floor((s - r) / DX)); j <= Math.min(j0 + H - 3, Math.ceil((s + r) / DX)); j++) { const w = slot(j); for (let i = Math.max(lo[w], Math.floor((x - r) / DX) - off[w]); i <= Math.min(hi[w], Math.ceil((x + r) / DX) - off[w]); i++) { const q = w * W + i, m = 1 - (((off[w] + i + .5) * DX - x) ** 2 + ((j + .5) * DX - s) ** 2) / (r * r); if (m > 0 && h[q] > .15) { h[q] = Math.max(.1, h[q] + d * m); eta[q] = z[q] + h[q]; foam[q] = Math.min(1.4, foam[q] + f * m); } } } },
-    // a random patch of breaking water, for spray
-    breaking() { if (!R) return null; const j = j0 + 8 + Math.random() * (H - 60) | 0, r = slot(j), i = lo[r] + Math.random() * (hi[r] - lo[r]) | 0, q = r * W + i; return brk[q] > .9 && h[q] > .1 ? [(off[r] + i + .5) * DX, (j + .5) * DX, Math.min(1, brk[q] * .3)] : null; } };
+    // the surface at one spot, quickly (null where it is dry or not simulated)
+    level(x, s) { const j = Math.floor(s / DX); if (!R || j < j0 + 2 || j > j0 + H - 4) return null; const r = slot(j), i = Math.floor(x / DX) - off[r], q = r * W + i; return i >= lo[r] && i <= hi[r] && h[q] > THIN ? eta[q] : null; },
+    // water that lands (or, with a minus, leaves as spray): litres in, with the speed it brings along
+    add(x, s, litres, vx = 0, vs = 0) { const j = Math.floor(s / DX); if (!R || j < j0 + 2 || j > j0 + H - 4) return; const r = slot(j), i = Math.floor(x / DX) - off[r], q = r * W + i; if (i < lo[r] || i > hi[r] || h[q] < .12) return; const d = litres / 1000 / (DX * DX); h[q] = Math.max(.1, h[q] + d); eta[q] = z[q] + h[q];
+      if (d > 0) { const m = Math.min(.25, d / h[q]); u[q] += (vx - u[q]) * m; v[q] += (vs - v[q]) * m; foam[q] = Math.min(1.4, foam[q] + d * 6); } },
+    // try one random cell between two river positions: is the water breaking there, how hard, and which way does the front lean?
+    probe(a, b, o) { if (!R) return false; const j = Math.floor((a + Math.random() * (b - a)) / DX); if (j < j0 + 4 || j > j0 + H - 8) return false; const r = slot(j), i = lo[r] + Math.random() * (hi[r] - lo[r] + 1) | 0, q = r * W + i, rn = slot(j + 1), rp = slot(j - 1), qn = rn * W + i + off[r] - off[rn], qp = rp * W + i + off[r] - off[rp]; if (brk[q] < .8 || h[q] < .1 || h[q + 1] < THIN || h[q - 1] < THIN || h[qn] < THIN || h[qp] < THIN) return false;
+      o.x = (off[r] + i + Math.random()) * DX; o.s = (j + Math.random()) * DX; o.y = eta[q]; o.u = u[q]; o.v = v[q]; o.up = (eta[q] - e0[q]) / DT; o.b = brk[q]; o.gx = (eta[q + 1] - eta[q - 1]) / (2 * DX); o.gs = (eta[qn] - eta[qp]) / (2 * DX); return true; } };
   const show = new Float32Array(W + 4), fo = new Float32Array(W + 4);
   return api;
-})();
+}
+const Far = tank(56, 340, 1.35, .02, 2.1, null), Water = tank(152, 224, .45, .27, 1, Far);
 
 // Tiling pictures the water shader reads: soft noise, a net of foam, and the slopes of small ripples.
 function bakeWater(P = 256) {

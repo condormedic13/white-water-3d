@@ -15,8 +15,8 @@ const SUN = V(-.72, .62, -.3).normalize();
 /* ---------- shaders ---------- */
 const col = h => new THREE.Color(h);
 const U = { t: { value: 0 }, sun: { value: SUN }, sunC: { value: V(1, 1, 1) }, amb: { value: V(.4, .5, .6) }, haze: { value: col('#fff') }, sky: { value: col('#48c') }, fogD: { value: .004 },
-  deep: { value: col('#000') }, shallow: { value: col('#000') }, r0: { value: col('#000') }, r1: { value: col('#000') }, r2: { value: col('#000') }, soil: { value: col('#000') }, grass: { value: col('#000') }, snow: { value: 0 }, bands: { value: 1 }, ridge: { value: .1 }, over: { value: 0 }, lava: { value: 0 }, night: { value: 0 }, aurora: { value: 0 }, flash: { value: 0 }, cloud: { value: col('#fff') }, simT: { value: null }, simB: { value: Water.box }, nT: { value: null }, rT: { value: null }, moss: { value: 0 }, refT: { value: null }, refM: { value: new THREE.Matrix4() }, refP: { value: new THREE.Vector4(0, 1, 0, 0) }, refOn: { value: 0 }, murk: { value: 1 } };
-{ const x = Water.tex = U.simT.value = new THREE.DataTexture(Water.half, Water.W, Water.H, THREE.RGBAFormat, THREE.HalfFloatType); x.wrapT = THREE.RepeatWrapping; x.minFilter = x.magFilter = THREE.LinearFilter;
+  deep: { value: col('#000') }, shallow: { value: col('#000') }, r0: { value: col('#000') }, r1: { value: col('#000') }, r2: { value: col('#000') }, soil: { value: col('#000') }, grass: { value: col('#000') }, snow: { value: 0 }, bands: { value: 1 }, ridge: { value: .1 }, over: { value: 0 }, lava: { value: 0 }, night: { value: 0 }, aurora: { value: 0 }, flash: { value: 0 }, cloud: { value: col('#fff') }, simT: { value: null }, ride: { value: new THREE.Vector3() }, simB: { value: Water.box }, farT: { value: null }, farB: { value: Far.box }, nT: { value: null }, rT: { value: null }, moss: { value: 0 }, refT: { value: null }, refM: { value: new THREE.Matrix4() }, refP: { value: new THREE.Vector4(0, 1, 0, 0) }, refOn: { value: 0 }, murk: { value: 1 } };
+for (const [w, name] of [[Water, 'simT'], [Far, 'farT']]) { const x = w.tex = U[name].value = new THREE.DataTexture(w.half, w.W, w.H, THREE.RGBAFormat, THREE.HalfFloatType); x.wrapT = THREE.RepeatWrapping; x.minFilter = x.magFilter = THREE.LinearFilter;
   const n = U.nT.value = new THREE.DataTexture(bakeWater(), 256, 256); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.magFilter = THREE.LinearFilter; n.minFilter = THREE.LinearMipmapLinearFilter; n.generateMipmaps = true; n.anisotropy = 4; n.needsUpdate = true;
   const k = U.rT.value = new THREE.DataTexture(bakeStone(), 256, 256); k.wrapS = k.wrapT = THREE.RepeatWrapping; k.magFilter = THREE.LinearFilter; k.minFilter = THREE.LinearMipmapLinearFilter; k.generateMipmaps = true; k.anisotropy = 4; k.needsUpdate = true; }
 const COMMON = `uniform vec3 cloud;uniform float over,aurora,flash,lava,night,t,fogD,snow,bands,ridge;uniform vec3 sun,sunC,amb,haze,sky,deep,shallow,r0,r1,r2,soil,grass;
@@ -60,15 +60,15 @@ const rockMat = shader(`attribute float wl;varying vec3 w;varying float vl;void 
  vec3 fn=normalize(cross(dFdx(w),dFdy(w)));float d=length(cameraPosition-w);
  vec2 side=vec2(w.x*.6+w.z,w.y);float near=1.-smoothstep(30.,110.,d);
  float g=fb(side*.45),g2=fb(side*2.1+w.xz);
- vec3 tb=pow(abs(fn),vec3(4.));tb/=tb.x+tb.y+tb.z;float ck,ck2;vec4 S=stone(w*.11,tb,ck),S2=stone(w*.55+.4,tb,ck2);float cl2=1.-smoothstep(12.,60.,d);
- vec3 n=normalize(fn-S.xyz*1.3-S2.xyz*1.5*cl2+near*.5*vec3(g2-.5,(g-.5)*.8,fb(side*1.7+20.)-.5));
+ vec3 tb=pow(abs(fn),vec3(4.));tb/=tb.x+tb.y+tb.z;float ck,ck2;vec4 S=stone(w*.11,tb,ck),S2=vec4(0.,0.,0.,.5);float cl2=1.-smoothstep(12.,60.,d);ck2=0.;if(d<140.)S2=stone(w*.55+.4,tb,ck2); // fine grain only where it can be seen
+ vec3 n=normalize(fn-S.xyz*1.3-S2.xyz*1.5*cl2+near*.5*vec3(g2-.5,(g-.5)*.8,near>0.?fb(side*1.7+20.)-.5:0.));
  float y=w.y*.42+fb(w.xz*.05)*3.;float b=ns(vec2(y,3.)),b2=ns(vec2(y*4.3,9.));
  vec3 c=mix(r0,r1,smoothstep(.25,.6,mix(g,b,bands)));c=mix(c,r2,smoothstep(.62,.8,mix(g2,b,bands))*.8);c*=.8+.3*mix(g2,b2,.5*bands+.2);
  c*=mix(.72,1.26,smoothstep(.25,.72,S.w*.6+S2.w*.4))*(1.-.3*ck)*(1.-.35*ck2*cl2);
  float streak=smoothstep(.55,.8,fb(vec2((w.x+w.z)*.35,w.y*.03)));c*=1.-.42*streak*(1.-smoothstep(.4,.7,fn.y));
  float flatn=smoothstep(.62,.86,fn.y+(g-.5)*.2);
- vec3 gr=mix(soil,grass,smoothstep(.35,.62,fb(w.xz*.22)+.12*(1.-bands)));gr*=.75+.5*fb(w.xz*2.3);
- c=mix(c,gr,flatn*smoothstep(.15,.9,vl));
+ if(flatn>0.){vec3 gr=mix(soil,grass,smoothstep(.35,.62,fb(w.xz*.22)+.12*(1.-bands)));gr*=.75+.5*(d<150.?fb(w.xz*2.3):.5);
+ c=mix(c,gr,flatn*smoothstep(.15,.9,vl));}
  float sn=snow*smoothstep(20.,38.,vl+14.*g)*smoothstep(.3,.62,fn.y+g*.25);c=mix(c,vec3(.86,.9,.96),sn);
  float hot=0.;if(lava>0.){float v=fb(side*vec2(.13,.09)+3.);hot=lava*(1.-smoothstep(.0,.028,abs(v-.5)))*(1.-flatn)*smoothstep(1.,3.,vl)*(.7+.3*sin(t*1.3+w.z*.2))+lava*.12*(1.-smoothstep(.0,.13,abs(v-.5)))*(1.-flatn);}
  float wet=1.-smoothstep(.1,.9,vl+g*.4);c*=1.-.52*wet;
@@ -78,19 +78,22 @@ const rockMat = shader(`attribute float wl;varying vec3 w;varying float vl;void 
  gl_FragColor=vec4(fogged(c,d),1.);`, { side: THREE.DoubleSide });
 
 // The water. A = wave height, F = foam, v = [current across, current down, slope across, slope down], dep = depth, ph and wk = standing-wave phase and its rate.
-// For about 100 m around you, height, foam and current all come from the live simulation in water.js (simT); past that it blends into the stand-in waves.
+// Height, foam and current all come from the live simulation in water.js: the fine tank around you (simT), then the coarse one to the horizon (farT).
+// Behind you, and in the last few metres of view, it blends into the stand-in waves.
 // aC = middle of the river here, and how fast it shifts sideways; simB = first and last simulated metre, 1 / width and 1 / length of the grid.
-const waterMat = shader(`attribute float aA,aF;attribute vec4 aV;attribute vec3 aP;attribute vec2 aC;uniform sampler2D simT;uniform vec4 simB;varying vec2 mid;varying vec3 w;varying float A,F,ph,wk,dep;varying vec4 v;
+const waterMat = shader(`attribute float aA,aF;attribute vec4 aV;attribute vec3 aP;attribute vec2 aC;uniform sampler2D simT,farT;uniform vec4 simB,farB;varying vec2 mid;varying vec3 w;varying float A,F,ph,wk,dep;varying vec4 v;
 void main(){w=position;A=aA;F=aF;v=aV;ph=aP.x;wk=aP.y;dep=aP.z;mid=aC;float s=-w.z,k=smoothstep(simB.x,simB.x+4.,s)*(1.-smoothstep(simB.y-22.,simB.y,s));
- float d=k>0.?texture2D(simT,vec2((w.x-aC.x)*simB.z+.5,s*simB.w)).r:0.;w.y+=mix(A*wv(w.x,ph),d,k);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-`uniform sampler2D simT,nT,refT;uniform mat4 refM;uniform vec4 refP;uniform float refOn;uniform vec4 simB;uniform float murk;varying vec2 mid;varying vec3 w;varying float A,F,ph,wk,dep;varying vec4 v;
+ float kf=smoothstep(farB.x,farB.x+8.,s)*(1.-smoothstep(farB.y-60.,farB.y,s)),d=k<1.?A*wv(w.x,ph):0.;if(kf>0.&&k<1.)d=mix(d,texture2D(farT,vec2((w.x-aC.x)*farB.z+.5,s*farB.w)).r,kf);
+ if(k>0.)d=mix(d,texture2D(simT,vec2((w.x-aC.x)*simB.z+.5,s*simB.w)).r,k);w.y+=d;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+`uniform sampler2D simT,farT,nT,refT;uniform mat4 refM;uniform vec4 refP;uniform float refOn;uniform vec4 simB,farB;uniform float murk;varying vec2 mid;varying vec3 w;varying float A,F,ph,wk,dep;varying vec4 v;
 vec4 fm(vec2 p,vec2 f,vec2 k){float a=fract(t*.6),b=fract(t*.6+.5);vec2 q=f/.6;return mix(texture2D(nT,(p-q*b)*k+vec2(.37,.71)),texture2D(nT,(p-q*a)*k),1.-abs(1.-2.*a));}
 void main(){vec2 p=vec2(w.x,-w.z);float d=length(cameraPosition-w);vec3 e=(cameraPosition-w)/d;vec2 f=v.xy;
  // the simulated part
- float in1=smoothstep(simB.x,simB.x+4.,p.y)*(1.-smoothstep(simB.y-22.,simB.y,p.y)),dl=0.;vec2 su=vec2((p.x-mid.x)*simB.z+.5,p.y*simB.w),sg=vec2(0.);float fo=F;
- if(in1>0.){float hx=.42*simB.z;vec2 hs=vec2(-mid.y*.42*simB.z,.42*simB.w);vec4 m=texture2D(simT,su);dl=m.r;sg=in1*vec2(texture2D(simT,su+vec2(hx,0.)).r-texture2D(simT,su-vec2(hx,0.)).r,texture2D(simT,su+hs).r-texture2D(simT,su-hs).r)/.84;fo=mix(F,m.g,in1);f=mix(f,m.ba,in1);}
+ float in1=smoothstep(simB.x,simB.x+4.,p.y)*(1.-smoothstep(simB.y-22.,simB.y,p.y)),dl=0.;vec2 su=vec2((p.x-mid.x)*simB.z+.5,p.y*simB.w),sg=vec2(0.);float fo=F,in2=smoothstep(farB.x,farB.x+8.,p.y)*(1.-smoothstep(farB.y-60.,farB.y,p.y));
+ if(in2>0.&&in1<1.){vec2 sf=vec2((p.x-mid.x)*farB.z+.5,p.y*farB.w),hs=vec2(-mid.y*farB.z,farB.w);vec4 m=texture2D(farT,sf);dl=m.r*in2;sg=in2*(1.-in1)*.5*vec2(texture2D(farT,sf+vec2(farB.z,0.)).r-texture2D(farT,sf-vec2(farB.z,0.)).r,texture2D(farT,sf+hs).r-texture2D(farT,sf-hs).r);fo=mix(F,m.g,in2);f=mix(f,m.ba,in2);}
+ if(in1>0.){float hx=.42*simB.z;vec2 hs=vec2(-mid.y*.42*simB.z,.42*simB.w);vec4 m=texture2D(simT,su);dl=mix(dl,m.r,in1);sg+=in1*vec2(texture2D(simT,su+vec2(hx,0.)).r-texture2D(simT,su-vec2(hx,0.)).r,texture2D(simT,su+hs).r-texture2D(simT,su-hs).r)/.84;fo=mix(fo,m.g,in1);f=mix(f,m.ba,in1);}
  // slopes: the waves, the simulation, then three sizes of ripple carried by the current
- float o=wv(w.x,ph),fa=1.-in1,gx=(wv(w.x+.12,ph)-o)/.12*A*fa+v.z,gs=(wv(w.x,ph+.12*wk)-o)/.12*A*fa+v.w;
+ float o=wv(w.x,ph),fa=(1.-in1)*(1.-in2),gx=(wv(w.x+.12,ph)-o)/.12*A*fa+v.z,gs=(wv(w.x,ph+.12*wk)-o)/.12*A*fa+v.w;
  float rough=clamp(A*1.5+fo*.35+length(f)*.03,0.,1.),far=1.-smoothstep(20.,150.,d);
  vec4 n1=fm(p,f,vec2(.115,.085)),n2=fm(p.yx+7.,f.yx*1.1,vec2(.31,.36)),n3=fm(p+3.,f*1.2,vec2(1.05,.85));
  vec2 rp=(n1.ba-.5)*(.35+1.25*rough)+(n2.ab-.5)*(.4+1.*rough)*(.35+.65*far)+(n3.ba-.5)*(.3+.6*rough)*far*far;
@@ -167,12 +170,15 @@ function tree(h, r, sprays) { // sprays: [x, y, z, size, half of the picture, ya
   const v = V(0, 0, 0), e = new THREE.Euler(0, 0, 0, 'YXZ');
   for (const [x, y, z, s, half, yaw, tilt, sh] of sprays) { e.set(tilt, yaw, 0); const o = half ? .5 : 0;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { v.set(a * s * (half ? .62 : 1), half ? (b + 1) * s : b * s, 0).applyEuler(e); P.push(x + v.x, y + v.y, z + v.z); const n = V(x + v.x, (y + v.y - h * .55) * .7 + 1, z + v.z).normalize(); N.push(n.x, n.y, n.z); C.push(sh, sh, sh); T.push(o + (a * .485 + .5) * .5, b * .475 + .5 - (half ? 0 : .015)); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); return g; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.sprays = sprays; return g; }
 const FIR = tree(7.6, .15, [...Array(72)].map((_, i) => { const u = i / 71, a = i * 2.4; return [0, 1.1 + u * 5.9, 0, .26 + (1 - u) * .82, 1, a, 1.8 - u * .55 + rnd1() * .3, .75 + .35 * rnd1() + .25 * u]; }));
 const LEAFY = tree(4.6, .16, [...Array(40)].map(() => { const a = rnd1() * 6.3, y = rnd1(), r = 1.75 * Math.sin(Math.PI * (.14 + .8 * y)) * (.45 + .55 * rnd1()); return [Math.cos(a) * r, 1.5 + y * 4.1, Math.sin(a) * r, .6 + rnd1() * .4, 0, rnd1() * 6.3, (rnd1() - .5) * 1.4, .55 + .5 * y * (.6 + .4 * rnd1())]; }));
 const SHRUB = tree(.5, .04, [...Array(9)].map((_, i) => [(rnd1() - .5) * 1.1, .3 + rnd1() * .5, (rnd1() - .5) * 1.1, .45 + rnd1() * .25, 0, i * 1.3, (rnd1() - .5), .6 + rnd1() * .4]));
+// the same trees with half the sprays, each larger, for the far distance
+const thin = (h, r, a) => tree(h, r, a.filter((_, i) => i % 2 === 0).map(q => { q = [...q]; q[3] *= 1.36; return q; }));
+const LITE = new Map([[FIR, thin(7.6, .15, FIR.sprays)], [LEAFY, thin(4.6, .16, LEAFY.sprays)]]);
 // boulders that line the banks
-const STONES = [1, 2, 3, 4].map(q => [boulder(q, 4), boulder(q, 1)]), BIG = [5, 6, 7].map(q => boulder(q, 8, .92));
+const STONES = [1, 2, 3, 4].map(q => [boulder(q, 4), boulder(q, 1)]), BIG = [5, 6, 7].map(q => boulder(q, 8, .92)), BIG_FAR = [5, 6, 7].map(q => boulder(q, 3, .92));
 
 /* ---------- build a river ---------- */
 let world = null, chunks = [], bagObjs = [];
@@ -215,13 +221,13 @@ function build(river) {
       const leaf = d.leaf ? rn() < .7 : rn() < d.gold * .55;
       const c = small ? col(L.grass).lerp(olive, .4).multiplyScalar(.7 + rn() * .5) : broad && !d.tree ? (leaf ? col((d.leaf || ['#c09a3c', '#8f9a42'])[rn() < .6 ? 0 : 1]) : col('#6a7d44')).multiplyScalar(.75 + rn() * .4) : broad ? col('#ffffff').multiplyScalar(.75 + rn() * .4) : col(wild ? ['#4c7a30', '#5f9038', '#3d6a34'][rn() * 3 | 0] : d.lava ? '#4a3a34' : rn() < .5 ? '#4f6a42' : '#5f7850').multiplyScalar(.75 + rn() * .5);
       M.compose(V(R.cx(s) + side * (R.width(s) / 2 + dd), R.elev(s) + y - .25, -s), Q.setFromAxisAngle(up, rn() * 6.3), V(z, z * (.85 + rn() * .35), z)); sets[small ? 2 : broad ? 1 : 0][1].push([M.clone(), c]); }
-    for (const [geo, list] of sets) if (list.length) { const o = new THREE.InstancedMesh(geo, geo.attributes.uv ? foliage : plant, list.length); list.forEach(([m, c], i) => { o.setMatrixAt(i, m); o.setColorAt(i, c); }); o.computeBoundingSphere(); world.add(o); chunks.push({ o, s: s0 }); }
+    for (const [geo, list] of sets) if (list.length) { const o = new THREE.InstancedMesh(geo, geo.attributes.uv ? foliage : plant, list.length); list.forEach(([m, c], i) => { o.setMatrixAt(i, m); o.setColorAt(i, c); }); o.computeBoundingSphere(); world.add(o); chunks.push(LITE.has(geo) ? { o, s: s0, near: geo, far: LITE.get(geo), swap: 130 } : { o, s: s0 }); }
   }
   // the rocks in the river, then boulders along both banks, thicker on gravel bars
   const level = (o, wl) => { o.computeBoundingSphere(); wl.forEach((v, i) => { o.instanceMatrix.array[i * 16 + 3] = v; }); world.add(o); }; // see stoneMat
   BIG.forEach((geo, q) => { for (let s0 = R.S0; s0 < R.S1; s0 += CH) { const list = R.rocks.filter((r, i) => i % 3 === q && r.s >= s0 && r.s < s0 + CH); if (!list.length) continue; const o = new THREE.InstancedMesh(geo, stoneMat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
       list.forEach((r, i) => { const f = noise(r.s * 3.1, r.x), k = r.r * 1.03; o.setMatrixAt(i, M.compose(V(r.x, R.elev(r.s) - .25, -r.s), Q.setFromAxisAngle(V(0, 1, 0), r.rot * 6.3), V(k, r.h + .45, k))); o.setColorAt(i, (forest ? col('#85888a').lerp(col('#8a7a66'), f * .6) : col(L.rock[1]).lerp(col(L.rock[f < .5 ? 0 : 2]), .45)).multiplyScalar(.72 + f * .3)); });
-      level(o, list.map(r => R.elev(r.s))); chunks.push({ o, s: s0 }); } });
+      level(o, list.map(r => R.elev(r.s))); chunks.push({ o, s: s0, near: geo, far: BIG_FAR[q], swap: 75 }); } });
   for (let s0 = R.S0; s0 < R.S1 - CH; s0 += CH) { let k = s0 * 17 + d.seed; const rn = () => { const v = Math.sin(++k * 78.2) * 43758.5; return v - Math.floor(v); }, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     for (const [geo, far] of STONES) { const n = d.tree === 'amazon' ? 7 : 35, wl = [], o = new THREE.InstancedMesh(geo, stoneMat, n); for (let i = 0; i < n; i++) { const side = rn() < .5 ? -1 : 1, s = s0 + rn() * CH, bar = R.inner(side, s), dd = .1 + rn() ** 1.6 * (d.shape === 'gorge' ? Math.min(3.4, R.bench(s) * .5) : 3.4 + 7 * bar), z = (.28 + rn() ** 2.4 * 1.25) * (1 - .35 * bar);
         M.compose(V(R.cx(s) + side * (R.width(s) / 2 + dd), R.elev(s) + R.land(side, dd, s) + z * .12, -s), Q.setFromEuler(E.set(rn() * .5, rn() * 6.3, rn() * .5)), V(z * (.8 + rn() * .6), z, z)); o.setMatrixAt(i, M); wl.push(R.elev(s));
@@ -303,13 +309,6 @@ function legsGeo(side, hue = '#26305c') { const out = [], suit = col('#262d33'),
 const mates = [['Mo', '#2f6fd0', '#26305c', '#b3222e', -1, -1.2, '#f1ead8', '#3f6f9c'], ['Juno', '#e9e4d6', '#1d7a78', '#b3222e', 1, -1.2, '#1d7a78', '#a3483c'], ['Ash', '#3d9a58', '#b3222e', '#e9a21d', -1, -.12, '#f1ead8', '#4d6b46'], ['Bea', '#e3c62b', '#26305c', '#2b3f9c', 1, -.12, '#f1ead8', '#b5762c']].map(([name, h, p, sl, side, z, st, sh], i) => { const g = person(h, p, sl, side, name, st, sh); g.home = V(side * .68, .46, z); g.position.copy(g.home); raft.add(g); return { name, g, side, out: false, ph: i * .08, el: $('c' + i) }; });
 const me = rig('#e9a21d', .04); me.position.set(0, .5, 1.45); raft.add(me);
 me.legs = new THREE.Mesh(merge(legsGeo(0)), cloth); me.legs.receiveShadow = true; me.add(me.legs);
-
-/* ---------- spray ---------- */
-const NP = 900, sp = { p: new Float32Array(NP * 3), v: new Float32Array(NP * 3), a: new Float32Array(NP * 2), i: 0 }, spG = new THREE.BufferGeometry();
-spG.setAttribute('position', new THREE.BufferAttribute(sp.p, 3)); spG.setAttribute('a', new THREE.BufferAttribute(sp.a, 2));
-const spray = new THREE.Points(spG, shader(`attribute vec2 a;varying float al;void main(){vec4 q=viewMatrix*vec4(position,1.);al=clamp(a.x*1.6,0.,1.)*smoothstep(.4,1.4,-q.z);gl_Position=projectionMatrix*q;gl_PointSize=min(a.y*700./max(-q.z,.3),90.);}`, `varying float al;void main(){float r=length(gl_PointCoord-.5);float k=smoothstep(.5,.12,r)*al*.75;if(k<.01)discard;gl_FragColor=vec4(vec3(.93,.97,.97)*(amb+sunC*.45),k);`, { transparent: true, depthWrite: false }));
-spray.frustumCulled = false; spray.renderOrder = 6; scene.add(spray);
-function splash(x, y, s, n, v, size = .1, spread = .6) { if (n > 4) Water.poke(x, s, -Math.min(.22, n * v * .0009), Math.min(.8, n * .02), .7 + Math.min(1.3, n * .02)); for (let k = 0; k < n; k++) { const i = sp.i = (sp.i + 1) % NP; sp.p.set([x + (Math.random() - .5) * spread, y, -s + (Math.random() - .5) * spread], i * 3); sp.v.set([(Math.random() - .5) * v, Math.random() * v, (Math.random() - .5) * v - G.vs * .55], i * 3); sp.a[i * 2] = .5 + Math.random() * .7; sp.a[i * 2 + 1] = size * (.3 + Math.random()); } }
 
 // water on the camera: a sheet that washes up and drains, then drops that bend the view and run down
 const lens = $('lens'), lx = lens.getContext('2d'), mini = document.createElement('canvas'), mx = mini.getContext('2d'); mini.width = 256; mini.height = 160; mx.setTransform(-1, 0, 0, -1, 256, 160);

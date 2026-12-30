@@ -14,7 +14,7 @@ try { best = JSON.parse(localStorage.getItem('rivers.best2')) || {}; } catch { }
 function reset() {
   Object.assign(G, { x: R.cx(14), s: 14, vx: 0, vs: 1.5, yaw: 0, om: 0, y: R.elev(14), vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, air: 100, time: 0, score: 0, cleared: 0, bags: 0, stroke: 0, side: 1, shake: 0, flip: 0, tossT: 0, rough: 0, warn: 0, rapid: -1, lip: null, bump: 0, punch: 0, hitT: 0, bow: 0, swims: 0, swim: null, hostSwim: null, cap: 0, right: 0, up: false, free: 0, touch: -9, pinS: 14, pinT: 0 });
   for (const m of mates) { board(m); m.stam = 1; m.spent = false; } G.restT = 0; for (const b of bagObjs) { b.done = false; b.o.visible = true; }
-  canoe.setup(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
+  canoe.setup(); Spray.clear(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
 }
 let sayT = 0, signT = 0;
 function say(t, warn) { const e = $('say'); e.textContent = t; e.className = warn ? 'warn' : ''; e.style.opacity = 1; sayT = 2.4; }
@@ -82,8 +82,6 @@ function step(dt) {
   G.rough -= dt; const face = Math.max(Math.abs(a - b) / 3.4, Math.abs(c - d) / 1.7);
   if (A > .5 && face > .3 && G.rough <= 0 && !G.flip) { G.rough = 2.2; const v = A * (.36 + 1.5 * cross) * (hold ? .4 : 1) * (.6 + .8 * Math.random()); if (v > .55) shock(v, c > d ? -1 : 1); }
   if (A > .55 && cross > .75 && G.warn < G.time) { G.warn = G.time + 6; say('Sideways to the waves! Turn or hold on', true); }
-  if (A > .25 && Math.random() < A * dt * 5) { splash(G.x + hx * 2.2 + rx * (Math.random() - .5) * 2, G.y + .3, G.s + hs * 2.2, 5 + A * 26 | 0, 1.5 + A * 3, .12); if (A > .35 && Math.random() < .55) wetLens(A * .4); }
-  for (const q of R.drops) if (Math.abs(G.s - q.s) < 60 && Math.random() < dt * 40) { const e = q.s + q.len + Math.random() * 2, w = R.width(e) * (Math.random() - .5) * .9; const vs = G.vs; G.vs = 0; splash(R.cx(e) + w, R.elev(e) + .2, e, 2, 1.4 + q.h * .5, .2 + q.h * .06); G.vs = vs; }
   // you, in the water after a flip: forward swims where you look, which starts out facing the raft
   if (G.flip && G.flip < 1.5 && !G.swim) { const q = -(G.flipSide || 1), w = R.width(G.s + 2) / 2 - 1.2, c = R.cx(G.s + 2); G.swim = { x: clamp(G.x + rx * q * 5, c - w, c + w), s: G.s + rs * q * 5 + 2, t: 0 }; look.tx = look.x = 0; }
   if (G.swim) { const w = G.swim; w.t += dt; const dx = G.x - w.x, ds = G.s - w.s, d = Math.hypot(dx, ds) || .1, run = mode === 'run' && !G.flip, a = Math.atan2(-dx, ds) + look.tx, f = run ? (keys.fwd ? 1.7 : keys.back ? -.9 : 0) : 0, l = run ? ((keys.right ? 1 : 0) - (keys.left ? 1 : 0)) * 1.2 : 0, tow = d < 2 ? 0 : w.t > 20 ? 5 : w.t > 10 ? 1.6 : .3;
@@ -138,11 +136,12 @@ let swimYaw = null, swimPh = 0, duck = 0;
 function swimView(w, act, dt) { const y = R.height(w.x, w.s, time), want = Math.atan2(w.x - G.x, G.s - w.s); if (swimYaw === null) swimYaw = want; swimYaw += Math.atan2(Math.sin(want - swimYaw), Math.cos(want - swimYaw)) * (1 - Math.exp(-dt * 2.5)); swimPh += dt * (act ? .85 : .3);
   const b = Math.sin(swimPh * 6.28); cam.position.set(w.x, y + .42 + b * .04, -w.s); cam.rotation.order = 'YXZ'; cam.rotation.set(look.y + .03 + b * .02, swimYaw + look.x, (calm ? .3 : 1) * b * (act ? .07 : .03)); cam.updateMatrixWorld(); crawl.position.copy(cam.position); crawl.quaternion.copy(cam.quaternion);
   for (const { q, m } of CRAWL) { const a = (swimPh + (q > 0 ? .5 : 0)) * 6.28, s = V(q * .27, -.36, .05), h = act ? V(q * (.2 - .05 * Math.cos(a)), -.25 + .2 * Math.max(0, Math.sin(a)) + .2 * Math.min(0, Math.sin(a)), -.5 - .26 * Math.cos(a)) : V(q * (.3 + .1 * Math.sin(a)), -.33 + .03 * Math.cos(a), -.5), e = s.clone().lerp(h, .5); e.x += q * .09; e.y += act ? .05 : -.03; limb(m[0], s, e, .058); limb(m[1], e, h, .047); m[2].position.copy(e); m[3].position.copy(h); } }
+let far = 0;
 function draw(dt) {
   U.t.value = time; weather(dt);
-  if (dt > 0) { const bodies = canoe.on ? [canoe.body()].filter(Boolean) : [{ x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2, w: 1.05 }]; for (const m of [...mates.filter(m => m.out && !m.lost), G.swim]) if (m) { bodies.push({ x: m.x, s: m.s, yaw: 0, vx: (m.x - (m.px ?? m.x)) / dt, vs: (m.s - (m.ps ?? m.s)) / dt, vy: Math.sin(time * 7) * .6, l: .45, w: .45 }); m.px = m.x; m.ps = m.s; }
+  if (dt > 0) { const bodies = canoe.on ? [canoe.body()].filter(Boolean) : [{ x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2, w: 1.05, y: G.y, pitch: G.pitch }]; for (const m of [...mates.filter(m => m.out && !m.lost), G.swim]) if (m) { bodies.push({ x: m.x, s: m.s, yaw: 0, vx: (m.x - (m.px ?? m.x)) / dt, vs: (m.s - (m.ps ?? m.s)) / dt, vy: Math.sin(time * 7) * .6, l: .45, w: .45 }); m.px = m.x; m.ps = m.s; }
     net.bodies?.(bodies); Water.bodies = bodies; if (!G.wet) Water.run(R, dt, G.s); G.wet = false; Water.paint();
-    for (let k = 0; k < 5; k++) { const b = Water.breaking(); if (b && Math.random() < .5 + b[2]) splash(b[0], R.height(b[0], b[1], time) + .1, b[1], 2 + b[2] * 3 | 0, 1.2 + b[2] * 1.8, .04 + b[2] * .03, .9); } } // spray off breaking water
+    if (++far & 1) Far.paint(); Spray.step(Math.min(dt, .05), bodies); }
   const st = (net.crew ? G.hold : holding()) ? 2 : G.act ? G.dir : 0, e = 1 - Math.exp(-dt * 13);
   const over = smooth(0, 1, G.cap) * (G.up ? 1 : 1 - .3 * G.right) * Math.PI * (G.flipSide || 1);
   raft.position.set(G.x, G.y + .4 * Math.abs(over) / Math.PI, -G.s); raft.rotation.set(G.pitch, G.yaw, G.roll + over);
@@ -152,14 +151,13 @@ function draw(dt) {
   mates.forEach((m, i) => { const t = time * .35 + i * 7.3, glance = (noise(t, i + 3) - .5) * 1.5; m.g.look(m.out ? .25 : -m.g.body.rotation.x * .75 + (m.spent ? .45 : 0) + (noise(t, i + 9) - .5) * .25, m.out ? 0 : glance * (st === 2 ? .3 : 1)); });
   for (const m of mates) if (m.tag) m.tag.visible = m.out && !m.lost && mode !== 'menu' && m !== net.seat;
   for (const b of bagObjs) if (!b.done) { b.o.position.y = R.height(b.x, b.s, time); b.o.rotation.set(Math.sin(time * 1.3) * .2, time * .3, Math.sin(time * 1.7) * .25); }
-  for (let i = 0; i < NP; i++) if (sp.a[i * 2] > 0) { sp.a[i * 2] -= dt * .95; sp.v[i * 3 + 1] -= 7 * dt; for (let k = 0; k < 3; k++) sp.p[i * 3 + k] += sp.v[i * 3 + k] * dt; } spG.attributes.position.needsUpdate = spG.attributes.a.needsUpdate = true;
   duck += ((holding() ? 1 : 0) - duck) * (1 - Math.exp(-dt * 11)); const lk = 1 - Math.exp(-dt * (locked() ? 40 : 14)); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk; G.shake *= Math.exp(-dt * 3.2); const q = calm ? 0 : G.shake, j = k => (noise(time * 22, k) - .5) * q;
   const wet0 = net.seat ? net.seat.out && !net.seat.lost && net.seat : G.swim, inWater = mode !== 'menu' && wet0 && G.flip < 1.5 ? wet0 : null; crawl.visible = !!inWater; if (!inWater) swimYaw = null;
   me.visible = mode !== 'menu' && !net.seat && !inWater; net.helm();
   if (mode === 'menu') { const a = time * .05, w = innerWidth > 700; if (w) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .3, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.position.set(G.x + 3.9 + Math.sin(a) * .5, G.y + 2.6, -G.s + 5.6); cam.up.set(0, 1, 0); cam.lookAt(G.x + (w ? -2.6 : .5), G.y + (w ? .6 : 0), -G.s - 5); }
   else { if (cam.view) { cam.clearViewOffset(); cam.view = null; } raft.updateMatrixWorld(); if (inWater) swimView(inWater, inWater.act ?? keys.fwd, dt); else { eye.set(0, (cam.aspect < 1 ? 1.62 : 1.42) - duck * .3, 1.62); const seat = net.seat; if (seat) eye.set(seat.g.home.x, seat.g.home.y + (cam.aspect < 1 ? .98 : .86) - duck * .16, seat.g.home.z + .02); if (canoe.on) canoe.eye(eye); eye.applyMatrix4(raft.matrixWorld); if (G.flip) eye.y = Math.max(eye.y, G.y + .5); cam.position.copy(eye); cam.position.y += j(3) * .25; cam.rotation.order = 'YXZ'; const hand = calm ? 0 : .25 + Math.min(1, R.amp(G.x, G.s)), w = (f, k) => (noise(time * f, k) - .5) * hand; // hand-held sway, stronger in rapids
     cam.rotation.set(-.13 + G.pitch * (canoe.on ? .85 : .6) + look.y + j(1) * .16 + w(2.6, 11) * .035, G.yaw + look.x + j(2) * .12 + w(1.9, 17) * .04, G.roll * .62 + over * (calm ? .15 : canoe.on ? .85 : .45) + j(5) * .12 + w(2.1, 23) * .06); } }
-  for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < 460 + i % 11 * 5; if (c.near) c.o.geometry = d > -95 && d < 45 ? c.near : c.far; }
+  for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < 460 + i % 11 * 5; if (c.near) c.o.geometry = d > -95 && d < (c.swap || 45) ? c.near : c.far; }
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
   canoe.pose(mode === 'menu', e); canoe.gauge(); canoe.sea(dt); net.draw(dt); Nature.follow(-cam.position.z); Post.render(dt); drawLens(dt);
 }
@@ -170,15 +168,18 @@ const BEST = Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ?
 let last = 0, ratio = BEST, beat = 1 / 60, owed = 0;
 // even out small wobbles in the browser's frame times without ever drifting from the real clock
 function even(raw) { if (raw > .12 || raw <= 0) { owed = 0; return clamp(raw, 0, .05); } beat += (raw - beat) * .12; if (Math.abs(raw - beat) > beat * .6) { beat = raw; owed = 0; return raw; } owed += raw - beat; const d = beat + owed * .1; owed -= owed * .1; return d; }
-// picture sharpness: when frames run late, try up to three cheaper settings; if none helps, the pixels were not the problem, so go back
+// picture sharpness, aiming for 60 frames a second: when frames run late, try up to three cheaper settings; if none helps, the pixels were not the problem, so go back
 const tune = { level: 0, wait: 0, t: 0, n: 0, base: 0, done: false }, LEVELS = [1, .82, .66, .52];
-function quality(raw) { if (tune.done || raw > .25 || document.hidden || (tune.wait -= raw) > 0) return; tune.t += raw; tune.n++; if (tune.t < 1.5) return; const avg = tune.t / tune.n; tune.t = tune.n = 0; if (avg < 1 / 50) return; if (!tune.level) tune.base = avg;
+function quality(raw) { if (tune.done || raw > .25 || document.hidden || (tune.wait -= raw) > 0) return; tune.t += raw; tune.n++; if (tune.t < 1.5) return; const avg = tune.t / tune.n; tune.t = tune.n = 0; if (avg < 1 / 56) return; if (!tune.level) tune.base = avg;
   if (tune.level < 3) tune.level++; else { tune.done = true; if (avg > tune.base * .88) tune.level = 0; } ratio = Math.max(Math.min(BEST, .6), BEST * LEVELS[tune.level]); size(); Post.level(tune.level + BASE); tune.wait = .4; }
-function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.max(.001, even(raw)); last = now; if (mode === 'paused' && !net.racing) return;
+// frame rate readout: F on a keyboard, or #fps at the end of the address
+const meter = { on: location.hash === '#fps', t: 0, n: 0, el: $('fps') }; addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && e.target.tagName !== 'INPUT') { meter.on = !meter.on; meter.el.hidden = !meter.on; } });
+function count(raw) { if (!meter.on) return; meter.t += raw; if (++meter.n && meter.t > .5) { meter.el.hidden = false; meter.el.textContent = `${Math.round(meter.n / meter.t)} fps`; meter.t = meter.n = 0; } }
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000,  dt = Math.max(.001, even(raw)); last = now; if (mode === 'paused' && !net.racing) return;
   if ((playing() || mode === 'end' && G.s < R.LEN) && !net.waiting()) { if (net.guest) net.follow(dt); else { net.bump(); const n = Math.max(1, Math.ceil(dt * 90 - .01)); for (let i = 0; i < n; i++) step(dt / n); } net.tick(); coach.tick(dt); hud(dt); }
   else { time += dt; G.y = R.height(G.x, G.s, time); G.pitch = Math.sin(time) * .02; G.roll = Math.sin(time * .8) * .025; }
   if (au) { const A = R.amp(G.x, G.s), dr = R.drops.reduce((m, d) => Math.max(m, Math.min(6, d.h) * Math.max(0, 1 - Math.abs(G.s - d.s - 4) / 45)), 0); if (canoe.stats.wet) { au.hi.g.gain.value *= .8; au.low.g.gain.value += (.5 - au.low.g.gain.value) * .1; } else au.low.g.gain.value += (.12 + A * .55 + dr * .16 - au.low.g.gain.value) * .05; if (!canoe.stats.wet) au.hi.g.gain.value += (.025 + A * .15 + dr * .03 - au.hi.g.gain.value) * .05; }
-  quality(raw);
+  quality(raw); count(raw);
   if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(dt); }
 const BASE = matchMedia('(pointer:coarse)').matches ? 1 : 0; Post.level(BASE); // phones start one step down
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); Post.size(); }

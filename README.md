@@ -23,6 +23,7 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 | `river.js` | Turns course data into a riverbed, a flow rate and rocks |
 | `scene.js` | Graphics: water, scenery, raft, crew and spray |
 | `water.js` | The live water: a shallow-water simulation of the river around you |
+| `spray.js` | Droplets and mist: thrown up by breaking waves, falls and hulls, then given back to the river |
 | `coach.js` | The first-time lesson |
 | `nature.js` | Grass and pebbles placed on the graphics card (procedural instancing) |
 | `post.js` | Planar reflections, volumetric fog, motion blur and colour grading |

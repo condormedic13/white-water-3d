@@ -4,31 +4,32 @@ const Post = (() => {
   const gl = renderer.getContext(), ok = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   let tier = 0, W = 1, H = 1, main = null, fog = null, mirror = null, fresh = true;
   const HALF = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  const X = { cT: { value: null }, dT: { value: null }, fT: { value: null }, inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, now: { value: new THREE.Matrix4() }, eye: { value: V(0, 0, 0) }, px: { value: new THREE.Vector2() }, fpx: { value: new THREE.Vector2() }, blur: { value: 0 }, mist: { value: 0 }, sunS: { value: V(0, 0, 0) }, gLo: { value: V(1, 1, 1) }, gHi: { value: V(1, 1, 1) }, vig: { value: .24 }, steps: { value: 14 } };
+  const X = { cT: { value: null }, dT: { value: null }, fT: { value: null }, inv: { value: new THREE.Matrix4() }, prev: { value: new THREE.Matrix4() }, now: { value: new THREE.Matrix4() }, eye: { value: V(0, 0, 0) }, px: { value: new THREE.Vector2() }, fpx: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, blur: { value: 0 }, mist: { value: 0 }, sunS: { value: V(0, 0, 0) }, gLo: { value: V(1, 1, 1) }, gHi: { value: V(1, 1, 1) }, vig: { value: .24 }, steps: { value: 14 } };
   const uni = { ...U, ...X }, vs = 'varying vec2 uv_;void main(){uv_=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
   const HEAD = `varying vec2 uv_;uniform highp sampler2D dT;uniform sampler2D cT,fT,nT;uniform mat4 inv,prev,now;uniform vec3 eye,sunS,gLo,gHi;uniform vec2 px,fpx;uniform float blur,mist,vig,steps;uniform vec4 refP;
 vec3 at(vec2 u,float z){vec4 q=inv*vec4(vec3(u,z)*2.-1.,1.);return q.xyz/q.w;}
+uniform vec2 nf;float away(vec2 u){return nf.x/(nf.y-texture2D(dT,u).r);} // distance along the view, straight from the depth
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 `;
   const pass = f => new THREE.ShaderMaterial({ uniforms: uni, vertexShader: vs, fragmentShader: COMMON + HEAD + f, depthTest: false, depthWrite: false, toneMapped: false });
   // fog: walk along the line of sight, adding light scattered by mist that hugs the river. Sun comes through in shafts
-  const fogM = pass(`float mistAt(vec3 p){float h=max(dot(refP.xyz,p)+refP.w,0.);vec2 q=p.xz*.021+vec2(t*.006,t*.011);float n=texture2D(nT,q).r*.65+texture2D(nT,p.xz*.063+vec2(h*.05-t*.012,h*.03)).r*.35;return exp(-h*.2)*smoothstep(.22,.8,n)*2.;}
+  const fogM = pass(`float mistAt(vec3 p){float h=max(dot(refP.xyz,p)+refP.w,0.);if(h>22.)return 0.;vec2 q=p.xz*.021+vec2(t*.006,t*.011);float n=textureLod(nT,q,0.).r*.65+textureLod(nT,p.xz*.063+vec2(h*.05-t*.012,h*.03),0.).r*.35;return exp(-h*.2)*smoothstep(.22,.8,n)*2.;}
 void main(){float z=texture2D(dT,uv_).r;vec3 p=at(uv_,min(z,.99995)),v=p-eye;float d=length(v);v/=d;float L=min(d,130.),j=ign(gl_FragCoord.xy),n=steps,T=1.;vec3 S=vec3(0.);
  vec3 a=normalize(cross(sun,vec3(.13,1.,.31))),b=cross(sun,a);float mu=dot(v,sun),hg=.4+.6*pow(max(mu,0.),5.)*3.,prevd=0.;
  vec3 air=haze*(.62+.38*over)*(1.+flash)+amb*.12;
- for(float i=0.;i<n;i++){float k=(i+j)/n,e=(i+1.)/n;k*=k;e*=e;vec3 q=eye+v*L*k;float ds=L*e-prevd;prevd=L*e;float den=mist*mistAt(q)*smoothstep(1.5,9.,L*k);
-  vec2 s2=vec2(dot(q,a),dot(q,b));float shaft=smoothstep(.38,.66,texture2D(nT,s2*.035).r*.6+texture2D(nT,s2*.012+.3).r*.4);
+ for(float i=0.;i<n;i++){float k=(i+j)/n,e=(i+1.)/n;k*=k;e*=e;vec3 q=eye+v*L*k;float ds=L*e-prevd;prevd=L*e;float den=mist*mistAt(q)*smoothstep(1.5,9.,L*k);if(den<=0.)continue;
+  vec2 s2=vec2(dot(q,a),dot(q,b));float shaft=over>.8?.5:smoothstep(.38,.66,textureLod(nT,s2*.035,0.).r*.6+textureLod(nT,s2*.012+.3,0.).r*.4);
   float x=exp(-den*ds);S+=T*(1.-x)*(air+sunC*hg*.55*mix(shaft,.5,over));T*=x;}
  // rays that spread from a low sun, broken up by trees and cliffs
- if(sunS.z>0.){vec2 st=(sunS.xy-uv_)/10.,u=uv_+st*j;float r=0.,f=1.;for(int i=0;i<10;i++){r+=f*step(.9999,texture2D(dT,clamp(u,0.,1.)).r)*step(abs(u.x-.5),.5)*step(abs(u.y-.5),.5);f*=.9;u+=st;}S+=sunC*sunS.z*r/6.5*pow(max(mu,0.),7.)*.24*(1.-over);}
+ if(sunS.z>0.&&over<.95&&mu>.35){vec2 st=(sunS.xy-uv_)/8.,u=uv_+st*j;float r=0.,f=1.;for(int i=0;i<8;i++){r+=f*step(.9999,texture2D(dT,clamp(u,0.,1.)).r)*step(abs(u.x-.5),.5)*step(abs(u.y-.5),.5);f*=.876;u+=st;}S+=sunC*sunS.z*r/5.3*pow(max(mu,0.),7.)*.24*(1.-over);}
  gl_FragColor=vec4(S,T);}`);
   const lastM = pass(`float rim(vec2 u,out float z){z=texture2D(dT,u).r;return length(at(u,min(z,.99995))-eye);}
 vec3 tap(vec2 u){vec3 c=texture2D(cT,u).rgb;return c.r+c.g+c.b<1e3?max(c,0.):haze*.6;}
-void main(){float z,d=rim(uv_,z);vec3 p=at(uv_,min(z,.99999));vec3 c=tap(uv_);float j=ign(gl_FragCoord.xy);
+void main(){float z,d=rim(uv_,z),da=away(uv_);vec3 p=at(uv_,min(z,.99999));vec3 c=tap(uv_);float j=ign(gl_FragCoord.xy);
  // motion blur: where was this spot a frame ago? The boat you sit in moves with you, so it stays sharp
  if(blur>0.){vec4 o=prev*vec4(p,1.);vec2 m=o.w>0.?(uv_-(o.xy/o.w*.5+.5))*blur:vec2(0.);m*=smoothstep(4.6,9.,d);float l=length(m);m*=min(1.,.03/max(l,1e-5));
-  if(l>px.x){float w=1.;for(int i=0;i<8;i++){vec2 u=uv_+m*((float(i)+j)/8.-.5);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)continue;float zz,k=smoothstep(4.,6.,rim(u,zz));c+=tap(u)*k;w+=k;}c/=w;}}
- if(mist>0.){vec4 f=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 u=uv_+(vec2(i%2,i/2)*2.-1.)*fpx;float zz,k=1./(.02+abs(rim(u,zz)-d)/d);f+=texture2D(fT,u)*k;w+=k;}f/=w;c=c*f.a+f.rgb;}
+  if(l>px.x){float w=1.;for(int i=0;i<6;i++){vec2 u=uv_+m*((float(i)+j)/6.-.5);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)continue;float k=smoothstep(4.,5.6,away(u));c+=tap(u)*k;w+=k;}c/=w;}}
+ if(mist>0.){vec4 f=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 u=uv_+(vec2(i%2,i/2)*2.-1.)*fpx;float k=1./(.02+min(abs(away(u)-da)/da,9.));f+=texture2D(fT,u)*k;w+=k;}f/=w;c=c*f.a+f.rgb;}
  // grading: gentle S-curve, tinted shadows and highlights, soft shoulder, darker corners
  c=max(c,0.)*1.05;float y=dot(c,vec3(.25,.62,.13));c*=mix(gLo,gHi,smoothstep(.02,.75,y));c=mix(vec3(y),c,1.12-.06*over);
  c=c*mix(.92,1.06,smoothstep(0.,.35,y));c=mix(c,.62+.38*(1.-exp(-(c-.62)/.38)),step(.62,c));vec2 q=uv_-.5;c*=1.-vig*smoothstep(.12,.62,dot(q,q)*1.5);
@@ -38,10 +39,10 @@ void main(){float z,d=rim(uv_,z);vec3 p=at(uv_,min(z,.99999));vec3 c=tap(uv_);fl
   const stage = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const quad = new THREE.Mesh(tri, lastM); quad.frustumCulled = false; stage.add(quad);
   const run = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(stage, flat); };
 
-  function make() { if (!ok) return; main?.depthTexture.dispose(); main?.dispose(); fog?.dispose(); mirror?.dispose(); fresh = true; const rk = [.5, .4, .3, 0][tier], fk = [.5, .4, .33, 0][tier], S = k => [Math.max(2, W * k | 0), Math.max(2, H * k | 0)];
-    main = new THREE.WebGLRenderTarget(W, H, { ...HALF, samples: [4, 2, 0, 0][tier] }); main.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
+  function make() { if (!ok) return; main?.depthTexture.dispose(); main?.dispose(); fog?.dispose(); mirror?.dispose(); fresh = true; const rk = [.4, .35, .3, 0][tier], fk = [.36, .33, .28, 0][tier], S = k => [Math.max(2, W * k | 0), Math.max(2, H * k | 0)];
+    main = new THREE.WebGLRenderTarget(W, H, { ...HALF, samples: [ratio > 1.3 ? 2 : 4, 2, 0, 0][tier] }); main.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     fog = fk ? new THREE.WebGLRenderTarget(...S(fk), { ...HALF, depthBuffer: false }) : null; mirror = rk ? new THREE.WebGLRenderTarget(...S(rk), { ...HALF, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }) : null;
-    X.cT.value = main.texture; X.dT.value = main.depthTexture; X.fT.value = fog && fog.texture; X.px.value.set(1 / W, 1 / H); if (fog) X.fpx.value.set(1 / fog.width, 1 / fog.height); X.steps.value = [14, 10, 8, 0][tier]; U.refT.value = mirror && mirror.texture; }
+    X.cT.value = main.texture; X.dT.value = main.depthTexture; X.fT.value = fog && fog.texture; X.px.value.set(1 / W, 1 / H); if (fog) X.fpx.value.set(1 / fog.width, 1 / fog.height); X.steps.value = [9, 8, 7, 0][tier]; U.refT.value = mirror && mirror.texture; }
 
   // the mirrored camera: the same lens, below the water, looking up. The mirror tilts with the river
   const vc = new THREE.PerspectiveCamera(), n = V(0, 1, 0), O = V(0, 0, 0), pos = V(0, 0, 0), look_ = V(0, 0, 0), rot = new THREE.Matrix4(), clip = new THREE.Vector4(), pl = new THREE.Plane(), q4 = new THREE.Vector4();
@@ -52,18 +53,20 @@ void main(){float z,d=rim(uv_,z);vec3 p=at(uv_,min(z,.99999));vec3 c=tap(uv_);fl
     U.refM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
     // cut away everything under the water
     pl.setFromNormalAndCoplanarPoint(n, O).applyMatrix4(vc.matrixWorldInverse); clip.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const p = vc.projectionMatrix, e = p.elements; q4.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q4)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 + .003; e[14] = clip.w; vc.projectionMatrixInverse.copy(p).invert();
-    const hid = []; const hide = o => { if (o.visible) { o.visible = false; hid.push(o); } }; for (const c of chunks) if (c.o.material === waterMat || Math.abs(c.s + 30 - G.s) > 230) hide(c.o); for (const o of [...Nature.all, spray, rain, me, crawl]) hide(o); if (mode !== 'menu' && !G.swim) hide(raft); for (const m of mates) if (m.tag) hide(m.tag);
+    const hid = []; const hide = o => { if (o.visible) { o.visible = false; hid.push(o); } }; for (const c of chunks) if (c.o.material === waterMat || Math.abs(c.s + 30 - G.s) > (c.far && !c.swap ? 100 : 200)) hide(c.o); for (const o of [...Nature.all, spray, rain, me, crawl]) hide(o); if (mode !== 'menu' && !G.swim) hide(raft); for (const m of mates) if (m.tag) hide(m.tag);
     const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, vc); renderer.shadowMap.autoUpdate = sh; for (const o of hid) o.visible = true; }
 
   // the colours of the light also colour the grade: cool or warm shadows, sunny highlights
   const unit = v => { const y = v.x * .25 + v.y * .62 + v.z * .13; return v.divideScalar(Math.max(y, .01)); };
   const sp3 = V(0, 0, 0), old = V(0, 0, 0), vp = new THREE.Matrix4();
+  // nearest first, sky last, so hidden pixels are never worked out: the boat you sit in covers a third of the screen
+  sky.renderOrder = 5; raft.traverse(o => { if (o.isGroup) o.renderOrder = -1; });
   return { ok, X, get tier() { return tier; }, get mirror() { return mirror; },
     size() { const v = renderer.getDrawingBufferSize(new THREE.Vector2()); if (v.x === W && v.y === H && main) return; W = v.x; H = v.y; make(); },
     level(k) { k = Math.min(3, k); if (k !== tier || !main) { tier = k; make(); } Nature.amount([1, .6, .35, .2][k]); },
     river(d) { const a = unit(U.amb.value.clone()), s = unit(U.sunC.value.clone()); X.gLo.value.set(1, 1, 1).lerp(a, .28); X.gHi.value.set(1, 1, 1).lerp(s, .12); X.mist.value = .0075 * Math.pow(d.fog / .0045, 1.15) * (d.tree === 'cactus' ? .5 : 1); this.mistK = X.mist.value; fresh = true; },
     render(dt) { plane(); if (!ok) { U.refOn.value = 0; renderer.render(scene, cam); return; } if (!main) this.size(); reflect(); renderer.setRenderTarget(main); renderer.render(scene, cam);
-      vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); X.now.value.copy(vp); X.inv.value.copy(vp).invert(); X.eye.value.setFromMatrixPosition(cam.matrixWorld); if (old.distanceTo(X.eye.value) > 4) fresh = true; old.copy(X.eye.value); if (fresh) X.prev.value.copy(vp);
+      X.nf.value.set(cam.far * cam.near / (cam.far - cam.near), cam.far / (cam.far - cam.near)); vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); X.now.value.copy(vp); X.inv.value.copy(vp).invert(); X.eye.value.setFromMatrixPosition(cam.matrixWorld); if (old.distanceTo(X.eye.value) > 4) fresh = true; old.copy(X.eye.value); if (fresh) X.prev.value.copy(vp);
       X.blur.value = calm || tier > 2 || fresh || mode === 'menu' ? 0 : .55 * Math.min(1, .034 / Math.max(dt, .004)); X.mist.value = fog && !canoe.stats.wet ? this.mistK : 0;
       sp3.copy(cam.position).addScaledVector(SUN, 500); const front = SUN.dot(look_.set(0, 0, -1).transformDirection(cam.matrixWorld)); sp3.project(cam); X.sunS.value.set(sp3.x * .5 + .5, sp3.y * .5 + .5, smooth(.1, .5, front));
       if (X.mist.value) run(fogM, fog); run(lastM, null); X.prev.value.copy(vp); fresh = false; } };
