@@ -93,6 +93,9 @@ function step(dt) {
   // dry bags
   for (const b of bagObjs) if (!b.done && Math.hypot(G.x - b.x, G.s - b.s) < 2.3) { b.done = true; b.o.visible = false; G.bags++; G.score += 50; G.air = Math.min(100, G.air + 18); say('Repair kit. Raft air +18'); tone(300, .12, .2, 'sine'); tone(450, .2, .2, 'sine', .1); }
   // points for each rapid you get through
+  for (const p of R.splits) { const at = G.s - p.s, k = p.q * (G.x - R.cx(G.s)) - (R.width(G.s) / 2 - 10.5);
+    if (at > -46 && at < -30 && G.told !== p) { G.told = p; G.cut = 0; const a = p.q > 0 ? 'right' : 'left', b = p.q > 0 ? 'left' : 'right'; sign('River splits', `Safe on the ${b}. Shortcut on the ${a}, +300`); }
+    if (at > 14 && at < 18 && k > 0 && G.told === p) G.cut = p; if (at > 34 && G.cut === p) { G.cut = 0; if (k > -4) { G.score += 300; say('Shortcut +300'); tone(587, .14); tone(880, .3, .14, 'triangle', .08); } } }
   const done = R.rapids[G.cleared]; if (done && G.s > done.to) { G.cleared++; G.score += 200; if (sayT <= 0 || !$('say').className) say(`${done.name} cleared +200`); tone(523, .16); tone(784, .3, .14, 'triangle', .09); }
   // calls from the bow
   R.rapids.forEach((r, i) => { if (i > G.rapid && G.s > r.from - 26) { G.rapid = i; sign(r.name, r.cls); } });

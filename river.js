@@ -54,6 +54,17 @@ function makeRiver(def) {
     prev = r[0];
   }
   for (let s = 60; s < LEN; s += 13 + rnd() * 16) tryRock(cx(s) + (rnd() < .5 ? -1 : 1) * (width(s) / 2 + .3), s, .8 + rnd() * 1.1); // along the banks
+  // split routes: a rocky island with the clean line on its wide side and a narrow shortcut on the other
+  const splits = [];
+  if (!def.canoe && !def.teach) for (let s = 170; s < LEN - 150 && splits.length < 3; s += 12) {
+    if (splits.length && s < splits.at(-1).s1 + LEN * .2) continue;
+    if (drops.some(d => s + 60 > d.s && s - 25 < d.s + d.len)) continue;
+    const q = -Math.sign(line(s + 16) - cx(s + 16)) || 1, L = []; let fits = true;
+    for (let k = 0; k < 9 && fits; k++) { const at = s + k * 4, r = 1.7 + .9 * Math.sin((k + .5) / 9 * Math.PI) + .25 * noise(k * 1.7, s), x = cx(at) + q * (width(at) / 2 - 8.6 - r); if (width(at) < 24 || width(at) > 62 || q * (x - line(at)) < r + 4.2) fits = false; L.push({ x, s: at, r, h: r * (.75 + .3 * noise(k * 2.3, s + 9)), rot: k * 2.1 }); }
+    if (!fits) continue;
+    for (let i = rocks.length - 1; i >= 0; i--) { const o = rocks[i]; if (o.s > s - 9 && o.s < s + 42 && q * (o.x - cx(o.s)) > width(o.s) / 2 - 15 && q * (o.x - cx(o.s)) < width(o.s) / 2 - .8) rocks.splice(i, 1); }
+    rocks.push(...L); splits.push({ s, s1: s + 32, q });
+  }
   const bins = {}; for (const r of rocks) for (let b = Math.floor((r.s - 6) / 10); b <= Math.floor((r.s + 16) / 10); b++) (bins[b] ||= []).push(r);
   const near = s => bins[Math.floor(s / 10)] || [];
 
@@ -118,8 +129,9 @@ function makeRiver(def) {
 
   const gates = []; for (let s = 90; s < FINISH - 20; s += s % 3 ? 52 : 61) if (!drops.some(d => s > d.s - 7 && s < d.s + 12)) gates.push({ s, x: line(s) });
   const bags = def.bags.map(s => ({ s, x: clamp(2 * cx(s) - line(s), cx(s) - width(s) / 2 + 3, cx(s) + width(s) / 2 - 3) }));
-  for (const b of bags) for (const r of rocks) if (Math.hypot(r.x - b.x, r.s - b.s) < r.r + 1.5) b.s = r.s - r.r - 4;
+  for (const p of splits) bags.push({ s: p.s + 16, x: cx(p.s + 16) + p.q * (width(p.s + 16) / 2 - 4.6), split: true });
+  for (const b of bags) if (!b.split) for (const r of rocks) if (Math.hypot(r.x - b.x, r.s - b.s) < r.r + 1.5) b.s = r.s - r.r - 4;
   const rapids = []; prev = 0; for (const r of reaches) { if (r[8]) rapids.push({ from: prev, to: r[0], name: r[8], cls: r[9] }); prev = r[0]; }
   let wMin = 99, wMax = 0; for (let s = 0; s < FINISH; s += 5) { wMin = Math.min(wMin, width(s)); wMax = Math.max(wMax, width(s)); }
-  const self_ = { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, Q, gates, bags, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, phase, wk, depth, height, flow, stream, still, bed, deepness, grip, foam, land }; return self_;
+  const self_ = { def, wMin: Math.round(wMin), wMax: Math.round(wMax), LEN, FINISH, S0, S1, clamp, lerp, smooth, rnd, noise, reaches, drops, rocks, near, Q, gates, bags, splits, rapids, width, speed, bench, elev, cx, cdx, inner, line, across, amp, base, phase, wk, depth, height, flow, stream, still, bed, deepness, grip, foam, land }; return self_;
 }
