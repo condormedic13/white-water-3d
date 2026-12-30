@@ -153,7 +153,7 @@ function draw(dt) {
   else if (mode === 'menu') { const a = time * .05, w = innerWidth > 700; if (w) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .3, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.position.set(G.x + 3.9 + Math.sin(a) * .5, G.y + 2.6, -G.s + 5.6); cam.up.set(0, 1, 0); cam.lookAt(G.x + (w ? -2.6 : .5), G.y + (w ? .6 : 0), -G.s - 5); }
   else { if (cam.view) { cam.clearViewOffset(); cam.view = null; } raft.updateMatrixWorld(); if (inWater) swimView(inWater, inWater.act ?? keys.fwd, dt); else { eye.set(0, (cam.aspect < 1 ? 1.62 : 1.42) - duck * .3, 1.62); const seat = net.seat; if (seat) eye.set(seat.g.home.x, seat.g.home.y + (cam.aspect < 1 ? .98 : .86) - duck * .16, seat.g.home.z + .02); if (canoe.on) canoe.eye(eye); eye.applyMatrix4(raft.matrixWorld); if (G.flip) eye.y = Math.max(eye.y, G.y + .5); cam.position.copy(eye); cam.position.y += j(3) * .25; cam.rotation.order = 'YXZ'; const hand = calm ? 0 : .25 + Math.min(1, R.amp(G.x, G.s)), w = (f, k) => (noise(time * f, k) - .5) * hand; // hand-held sway, stronger in rapids
     cam.rotation.set(-.13 + G.pitch * (canoe.on ? .85 : .6) + look.y + j(1) * .16 + w(2.6, 11) * .035, G.yaw + look.x + j(2) * .12 + w(1.9, 17) * .04, G.roll * .62 + over * (calm ? .15 : canoe.on ? .85 : .45) + j(5) * .12 + w(2.1, 23) * .06); } }
-  for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < 460 + i % 11 * 5; if (c.near) c.o.geometry = d > -95 && d < (c.swap || 45) ? c.near : c.far; }
+  for (let i = 0; i < chunks.length; i++) { const c = chunks[i], d = c.s - G.s; c.o.visible = d > -200 && d < (c.reach || 460 + i % 11 * 5); if (c.near) c.o.geometry = d > -64 && d < (c.swap || 45) * SHARP[Post.tier] ? c.near : c.far; }
   sunL.position.copy(raft.position).addScaledVector(SUN, 16); sunL.target.position.copy(raft.position);
   canoe.pose(mode === 'menu' || Replay.on, e); Ghost.draw(); if (dt > 0) Fauna.step(dt); canoe.gauge(); canoe.sea(dt); net.draw(dt); Nature.follow(-cam.position.z); Post.render(dt); drawLens(dt);
 }
@@ -178,6 +178,7 @@ function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1
   Sound.frame(dt);
   quality(raw); count(raw);
   if ($('sign').style.opacity === '1' && net.waiting()) hud(0); draw(shown); }
+const SHARP = [1, .55, .3, 0]; // how far away full detail starts, at each quality step
 const BASE = matchMedia('(pointer:coarse)').matches ? 1 : 0; Post.level(BASE); // phones start one step down
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); lens.width = w; lens.height = h; cam.aspect = w / h; cam.fov = w < h ? 94 : 76; cam.updateProjectionMatrix(); Post.size(); }
 addEventListener('resize', size);
