@@ -14,7 +14,7 @@ try { best = JSON.parse(localStorage.getItem('rivers.best2')) || {}; } catch { }
 function reset() {
   Object.assign(G, { x: R.cx(14), s: 14, vx: 0, vs: 1.5, yaw: 0, om: 0, y: R.elev(14), vy: 0, pitch: 0, roll: 0, vp: 0, vr: 0, air: 100, time: 0, score: 0, cleared: 0, bags: 0, stroke: 0, side: 1, shake: 0, flip: 0, tossT: 0, rough: 0, warn: 0, rapid: -1, lip: null, bump: 0, punch: 0, hitT: 0, bow: 0, swims: 0, swim: null, hostSwim: null, cap: 0, right: 0, up: false, free: 0, touch: -9, pinS: 14, pinT: 0 });
   for (const m of mates) { board(m); m.stam = 1; m.spent = false; } G.restT = 0; for (const b of bagObjs) { b.done = false; b.o.visible = true; }
-  canoe.setup(); Spray.clear(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
+  canoe.setup(); Spray.clear(); Drift.setup(); drips = []; sheet = 0; $('dunk').style.opacity = 0; $('sign').style.opacity = 0; $('say').style.opacity = 0;
 }
 let sayT = 0, signT = 0;
 function say(t, warn) { const e = $('say'); e.textContent = t; e.className = warn ? 'warn' : ''; e.style.opacity = 1; sayT = 2.4; }
@@ -141,7 +141,7 @@ function draw(dt) {
   U.t.value = time; weather(dt);
   if (dt > 0) { const bodies = canoe.on ? [canoe.body()].filter(Boolean) : [{ x: G.x, s: G.s, yaw: G.yaw, vx: G.vx, vs: G.vs, vy: G.vy, l: 2, w: 1.05, y: G.y, pitch: G.pitch }]; for (const m of [...mates.filter(m => m.out && !m.lost), G.swim]) if (m) { bodies.push({ x: m.x, s: m.s, yaw: 0, vx: (m.x - (m.px ?? m.x)) / dt, vs: (m.s - (m.ps ?? m.s)) / dt, vy: Math.sin(time * 7) * .6, l: .45, w: .45 }); m.px = m.x; m.ps = m.s; }
     net.bodies?.(bodies); Water.bodies = bodies; if (!G.wet) Water.run(R, dt, G.s); G.wet = false; Water.paint();
-    if (++far & 1) Far.paint(); Spray.step(Math.min(dt, .05), bodies); }
+    if (++far & 1) Far.paint(); Spray.step(Math.min(dt, .05), bodies); Drift.step(Math.min(dt, .05)); }
   const st = (net.crew ? G.hold : holding()) ? 2 : G.act ? G.dir : 0, e = 1 - Math.exp(-dt * 13);
   const over = smooth(0, 1, G.cap) * (G.up ? 1 : 1 - .3 * G.right) * Math.PI * (G.flipSide || 1);
   raft.position.set(G.x, G.y + .4 * Math.abs(over) / Math.PI, -G.s); raft.rotation.set(G.pitch, G.yaw, G.roll + over);

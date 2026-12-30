@@ -119,12 +119,17 @@ void main(){vec2 p=vec2(w.x,-w.z);float d=length(cameraPosition-w);vec3 e=(camer
  float sp=clamp(dot(r,sun),0.,1.);c+=sunC*(pow(sp,380.)*3.2+pow(sp,60.)*.12)*(1.-over)*(1.-min(fo,1.));
  // foam: streaks and nets where it is thin, solid white where water breaks
  float st=smoothstep(.25,.9,-v.w);vec4 l1=fm(p+1.7,f*mix(1.,1.5,st),mix(vec2(.17,.1),vec2(.3,.045),st)),l2=fm(p+5.,f,vec2(.55,.34));
- float net=l1.g*.62+l2.g*.38,fine=mix(.5,n3.g,far);
- float cov=clamp(fo*(.42+.75*n1.r)+min(crest,.8)*.42*smoothstep(.12,.5,A)+st*.4,0.,1.25);
- float foam=smoothstep(.98-cov*.95,1.18-cov*.72,net+.22*fine);float milk=smoothstep(.3,1.1,cov)*.35; // bubbles under the surface
+ float net=l1.g*.62+l2.g*.38,fine=mix(.5,n3.g,far),near=1.-smoothstep(9.,34.,d);
+ float cov=clamp(fo*(.46+.8*n1.r)+min(crest,.8)*.42*smoothstep(.12,.5,A)+st*.4,0.,1.25);
+ // up close the net breaks up into bubbles; old foam thins to a lace, fresh foam is a thick white mat
+ vec4 bb=near>0.&&cov>.08?fm(p+n3.r*.05,f,vec2(2.3,1.9)):vec4(.5);float bub=mix(.5,bb.g,near);
+ float hgt=net+.2*fine+.14*(bub-.5),foam=smoothstep(.96-cov*.95,1.14-cov*.7,hgt),milk=smoothstep(.2,1.,cov)*.42; // milk = bubbles under the surface
  c=mix(c,mix(shallow,vec3(.8,.88,.86),.55)*lit,milk);
- vec3 fc=vec3(.95,.975,.97)*(amb*.98+sunC*(.22+.5*max(dot(n,sun),0.)))*(.42+.42*net+.42*fine);
- c=mix(c,min(fc,vec3(1.05)),clamp(foam*(.72+.4*fine),0.,.96));
+ // the mat has a thickness: lit on the side towards the sun, shaded in its gaps and along its edges
+ float rim=1.-smoothstep(0.,.55,foam),bump=dot((n1.ba+n2.ab*1.3+n3.ba*1.2-1.75)*vec2(1.,1.)+(bb.ba-.5)*near*1.5,normalize(sun.xz+1e-4)*vec2(-1.,1.));
+ c*=1.-.3*smoothstep(0.,.25,foam)*rim;
+ vec3 fc=vec3(.95,.975,.97)*(amb*.98+sunC*(.22+.5*max(dot(n,sun),0.)))*(.44+.36*net+.3*fine+.26*bub*near+.13*(1.-near))*(1.+clamp(bump*.35,-.22,.22));
+ c=mix(c,min(fc,vec3(1.05)),clamp(foam*(.76+.36*fine),0.,.97));
  gl_FragColor=vec4(fogged(c,d),1.);`);
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 40, 24), shader(`varying vec3 w;void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position.z=gl_Position.w*.999999;}`,

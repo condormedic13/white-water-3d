@@ -24,6 +24,7 @@ You need an internet connection: three.js, PeerJS and the font load from the web
 | `scene.js` | Graphics: water, scenery, raft, crew and spray |
 | `water.js` | The live water: a shallow-water simulation of the river around you |
 | `spray.js` | Droplets and mist: thrown up by breaking waves, falls and hulls, then given back to the river |
+| `drift.js` | Snow, leaves, embers, fireflies and pollen in the air; froth and leaves floating on the water |
 | `coach.js` | The first-time lesson |
 | `nature.js` | Grass and pebbles placed on the graphics card (procedural instancing) |
 | `post.js` | Planar reflections, volumetric fog, motion blur and colour grading |

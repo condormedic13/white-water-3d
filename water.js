@@ -65,7 +65,7 @@ function tank(W, H, CELL, BACK, SHARP, feed) {
   const STIR = 1.1;
 
   function froth() { // foam: made where water breaks, carried by the current, fading as the bubbles rise
-    f0.set(foam); const dt = DT * 3, k = dt / DX, fade = 1 - dt * .42;
+    f0.set(foam); const dt = DT * 3, k = dt / DX, fade = 1 - dt * .3;
     for (let j = j0 + 1; j < j0 + H - 1; j++) { const r = slot(j), a = r * W; for (let i = lo[r]; i <= hi[r]; i++) { const q = a + i; if (h[q] < THIN) { f2[q] = 0; continue; }
       let y = j - v[q] * k; const x = off[r] + i - .5 * (u[q] + u[q - 1]) * k; if (y < j0) y = j0; const b = Math.floor(y), t = y - b, r1 = slot(b), r2 = slot(b + 1), X = Math.floor(x), f = x - X, n = r1 * W + Math.max(1, Math.min(W - 2, X - off[r1])), m = r2 * W + Math.max(1, Math.min(W - 2, X - off[r2]));
       let F = ((foam[n] * (1 - f) + foam[n + 1] * f) * (1 - t) + (foam[m] * (1 - f) + foam[m + 1] * f) * t) * fade; const B = brk[q] * SHARP - .55; if (B > 0) F += B * dt * 2.6; if (h[q] < .3 && v[q] > 3) F += dt * 1.5; f2[q] = F > 1.4 ? 1.4 : F; } }
@@ -94,6 +94,8 @@ function tank(W, H, CELL, BACK, SHARP, feed) {
     // water that lands (or, with a minus, leaves as spray): litres in, with the speed it brings along
     add(x, s, litres, vx = 0, vs = 0) { const j = Math.floor(s / DX); if (!R || j < j0 + 2 || j > j0 + H - 4) return; const r = slot(j), i = Math.floor(x / DX) - off[r], q = r * W + i; if (i < lo[r] || i > hi[r] || h[q] < .12) return; const d = litres / 1000 / (DX * DX); h[q] = Math.max(.1, h[q] + d); eta[q] = z[q] + h[q];
       if (d > 0) { const m = Math.min(.25, d / h[q]); u[q] += (vx - u[q]) * m; v[q] += (vs - v[q]) * m; foam[q] = Math.min(1.4, foam[q] + d * 6); } },
+    // one random cell with thick foam on it, for the froth in drift.js
+    scum(a, b, o) { if (!R) return false; const j = Math.floor((a + Math.random() * (b - a)) / DX); if (j < j0 + 4 || j > j0 + H - 8) return false; const r = slot(j), i = lo[r] + Math.random() * (hi[r] - lo[r] + 1) | 0, q = r * W + i; if (h[q] < .15 || foam[q] < .36 + Math.random() * .75) return false; o.x = (off[r] + i + Math.random()) * DX; o.s = (j + Math.random()) * DX; o.y = eta[q]; o.u = u[q]; o.v = v[q]; o.f = Math.min(1, foam[q]); return true; },
     // try one random cell between two river positions: is the water breaking there, how hard, and which way does the front lean?
     probe(a, b, o) { if (!R) return false; const j = Math.floor((a + Math.random() * (b - a)) / DX); if (j < j0 + 4 || j > j0 + H - 8) return false; const r = slot(j), i = lo[r] + Math.random() * (hi[r] - lo[r] + 1) | 0, q = r * W + i, rn = slot(j + 1), rp = slot(j - 1), qn = rn * W + i + off[r] - off[rn], qp = rp * W + i + off[r] - off[rp]; if (brk[q] < .8 || h[q] < .1 || h[q + 1] < THIN || h[q - 1] < THIN || h[qn] < THIN || h[qp] < THIN) return false;
       o.x = (off[r] + i + Math.random()) * DX; o.s = (j + Math.random()) * DX; o.y = eta[q]; o.u = u[q]; o.v = v[q]; o.up = (eta[q] - e0[q]) / DT; o.b = brk[q]; o.gx = (eta[q + 1] - eta[q - 1]) / (2 * DX); o.gs = (eta[qn] - eta[qp]) / (2 * DX); return true; } };
